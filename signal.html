@@ -49,11 +49,6 @@ const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 ctx.scale(SCALE, SCALE);
 
-// Offscreen canvas for eye mask compositing (avoids even-odd overlap artifacts)
-const maskCanvas = document.createElement('canvas');
-maskCanvas.width = W; maskCanvas.height = H;
-const mctx = maskCanvas.getContext('2d');
-
 // ─── GAME STATE ────────────────────────────────────────────────
 let state = 'TITLE'; // TITLE | PLAYING | GAMEOVER | WIN
 let score = 0;
@@ -325,7 +320,6 @@ function render() {
   ctx.restore();
 
   renderEyelids(); // always on top, unshaken
-  renderDivider();
   renderHUD();
 }
 
@@ -426,10 +420,6 @@ function renderTool(tool) {
     ctx.restore();
     text('HUG', tx, ty+25, C3);
   }
-}
-
-function renderDivider() {
-  dot(C2, 0, 88, W, 1);
 }
 
 // ── HUD (bottom 56px) ──
