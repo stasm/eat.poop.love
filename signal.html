@@ -61,7 +61,7 @@ let time  = 0;
 
 // ─── NEEDS ─────────────────────────────────────────────────────
 const NEED_KEYS   = ['hunger', 'clean', 'sleep'];
-const NEED_LABELS = { hunger: 'HNG', clean: 'CLN', sleep: 'SLP' };
+const NEED_LABELS = { hunger: 'EAT', clean: 'POOP', sleep: 'LOVE' };
 const NEED_RATES  = { hunger: 2.8, clean: 1.6, sleep: 0.9 }; // per second drain
 let needs = { hunger: 80, clean: 90, sleep: 100 };
 
@@ -418,7 +418,7 @@ function renderTool(tool) {
     dot(C0, tx+5, ty+2, 2,  2); // eyes
     dot(C0, tx+8, ty+2, 2,  2);
     ctx.restore();
-    text('ROCK', tx, ty+25, C3);
+    text('HUG', tx, ty+25, C3);
   }
 }
 
