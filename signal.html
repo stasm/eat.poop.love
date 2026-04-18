@@ -64,6 +64,7 @@ let needs = { hunger: 80, clean: 90, sleep: 100 };
 let cry = 0;           // 0–100 intensity
 const CRY_DECAY       = 16;   // per second, how fast it falls
 const CRY_SLEEP_COST  = 4.0;  // extra sleep drain per 100 cry per second
+const SLEEP_THRESHOLD = 50;   // rock tool triggers sleep below this
 let babyCriedRecently = false; // so silence doesn't accept before baby cried
 
 // ─── PARENT AI ─────────────────────────────────────────────────
@@ -112,22 +113,18 @@ function updateParent(dt) {
   const cycleSpeed = 1 + (cry / 100) * 1.8; // panic cycles faster at high cry
 
   if (parent.state === 'IDLE') {
-    sleepBlocked = false;
     if (cry > 12) parentThink();
 
   } else if (parent.state === 'THINKING') {
-    sleepBlocked = false;
     parent.thinkTimer -= dt;
     if (parent.thinkTimer <= 0) parentShow(pickTool());
 
   } else if (parent.state === 'SHOWING') {
     parent.sweatAnim = Math.max(0, parent.sweatAnim - dt);
 
-    // Always refill the corresponding need while tool is shown
+    // Refill the corresponding need while tool is shown; sleep is handled by the sleeping state
     const need = TOOL_NEEDS[parent.tool];
-    const otherNeedsSatisfied = needs.hunger > 30 && needs.clean > 30;
-    sleepBlocked = need === 'sleep' && !otherNeedsSatisfied;
-    if (!sleepBlocked) {
+    if (need !== 'sleep') {
       needs[need] = Math.min(100, needs[need] + 18 * dt);
     }
 
@@ -157,9 +154,9 @@ function updateParent(dt) {
 }
 
 // ─── VISUALS ───────────────────────────────────────────────────
-let eyeOpen = 1.0;   // driven by sleep need
-let shake   = 0;
-let sleepBlocked = false; // rocking shown but sleep won't refill
+let eyeOpen  = 1.0;
+let shake    = 0;
+let sleeping = false; // baby is asleep: lids closed, sleep refilling, parent hidden
 
 // ─── INPUT ─────────────────────────────────────────────────────
 const SILENCE_AFTER = 0.6; // seconds without a tap = intentional silence
@@ -190,6 +187,7 @@ function startGame() {
   eyeOpen = 1;
   needs  = { hunger: 75, clean: 85, sleep: 100 };
   lastTapTime = -999;
+  sleeping = false;
   resetParent();
 }
 
@@ -219,9 +217,33 @@ function loop(ts) {
       state = 'GAMEOVER';
     }
 
-    // Eye tracks sleep
-    const targetEye = 0.15 + (needs.sleep / 100) * 0.85;
-    eyeOpen += (targetEye - eyeOpen) * dt * 1.5;
+    // Fall asleep: rock shown, sleep low, baby silent
+    if (!sleeping && parent.state === 'SHOWING' && parent.tool === 'rock' &&
+        needs.sleep < SLEEP_THRESHOLD && playerIsSilent()) {
+      sleeping = true;
+      parent.memory = 'rock';
+      parent.weights.rock = Math.min(4, parent.weights.rock + 0.5);
+      parent.state = 'IDLE';
+      parent.tool  = null;
+    }
+
+    // Wake up if player taps
+    if (sleeping && !playerIsSilent()) {
+      sleeping = false;
+    }
+
+    // Refill sleep while sleeping
+    if (sleeping) {
+      needs.sleep = Math.min(100, needs.sleep + 18 * dt);
+    }
+
+    // Eye: close when sleeping, otherwise track sleep need
+    if (sleeping) {
+      eyeOpen += (0 - eyeOpen) * dt * 3;
+    } else {
+      const targetEye = 0.15 + (needs.sleep / 100) * 0.85;
+      eyeOpen += (targetEye - eyeOpen) * dt * 1.5;
+    }
 
     updateParent(dt);
   }
@@ -262,7 +284,7 @@ function render() {
   // BG
   fill(C0); rect(0, 0, W, H);
 
-  renderParent();
+  if (!sleeping) renderParent();
 
   ctx.restore();
 
@@ -274,7 +296,7 @@ function render() {
 // ── Parent area (top 88px) ──
 function renderParent() {
   // ── Head ──
-  const hx = 68, hy = 8;
+  const hx = 68, hy = 40;
   // Head blob
   dot(C3, hx+1, hy,   9, 1);
   dot(C3, hx,   hy+1,11, 8);
@@ -320,7 +342,7 @@ function renderParent() {
 }
 
 function renderTool(tool) {
-  const tx = 94, ty = 18;
+  const tx = 94, ty = 50;
 
   if (tool === 'bottle') {
     // Nipple
@@ -390,27 +412,21 @@ function renderHUD() {
     const bw       = 40, bh = 6;
     const critical = val < 25;
     const flash    = critical && Math.floor(time * 4) % 2 === 0;
-    const blocked  = b.key === 'sleep' && sleepBlocked;
 
-    // Label: flashes when critical; shows '?' suffix when sleep is blocked
-    const label = NEED_LABELS[b.key] + (blocked && Math.floor(time * 3) % 2 === 0 ? '?' : '');
-    text(label, b.x, baseY + 6, flash ? C0 : blocked ? C1 : C3);
+    text(NEED_LABELS[b.key], b.x, baseY + 6, flash ? C0 : C3);
 
-    // Bar: dark border, light track, dark fill depleting left to right
     dot(C3, b.x,     baseY + 8, bw,     bh);
-    dot(C0, b.x + 1, baseY + 9, bw - 2, bh - 2); // empty track (bright)
+    dot(C0, b.x + 1, baseY + 9, bw - 2, bh - 2);
     const fw = Math.floor((val / 100) * (bw - 2));
-    if (fw > 0) dot(C2, b.x + 1, baseY + 9, fw, bh - 2); // fill (dark), drains right
+    if (fw > 0) dot(C2, b.x + 1, baseY + 9, fw, bh - 2);
   }
 
   // Cry meter
   const cy = baseY + 22;
   text('CRY', 6, cy + 6, C3);
 
-  // Bar bg
   dot(C2, 6, cy + 8, W - 12, 10);
 
-  // Fill (display is sqrt-ish so low values look fuller, high values plateau)
   const dispCry = Math.pow(cry / 100, 0.65) * 100;
   const cw      = Math.floor((dispCry / 100) * (W - 14));
   for (let i = 0; i < cw; i++) {
@@ -432,10 +448,10 @@ function renderHUD() {
 
 // ── Eyelids (POV frame) ──
 function renderEyelids() {
-  const open  = Math.max(0, Math.min(1, eyeOpen));
-  // At open=1: lids just frame the edges. At open=0: fully shut.
-  const topH  = Math.floor((1 - open) * 62 + 6);
-  const botH  = Math.floor((1 - open) * 62 + 6);
+  const open     = Math.max(0, Math.min(1, eyeOpen));
+  const maxClose = sleeping ? H / 2 : 62; // sleeping: lids travel to center and overlap
+  const topH     = Math.floor((1 - open) * maxClose + 6);
+  const botH     = Math.floor((1 - open) * maxClose + 6);
 
   // Top lid
   fill(C3);
@@ -510,21 +526,10 @@ function renderTitle() {
 function renderGameOver() {
   fill(C3); rect(0, 0, W, H);
 
-  // Fully closed lids
-  fill(C3);
-  rect(0, 0, W, H * 0.42);
-  rect(0, H * 0.58, W, H * 0.42);
-  fill(C2);
-  for (let x = 0; x < W; x++) {
-    const c = Math.sin((x / W) * Math.PI) * 5;
-    rect(x, H * 0.42, 1, Math.ceil(c));
-  }
-
-  text('z z z', W / 2, H / 2 + 2, C1, 'center', 6);
-  text(`survived  ${formatTime(score)}`, W / 2, H / 2 + 16, C0, 'center');
+  text(formatTime(score), W / 2, H / 2 - 4, C0, 'center', 8);
 
   if (Math.floor(Date.now() / 600) % 2 === 0) {
-    text('tap to try again', W / 2, H / 2 + 32, C2, 'center');
+    text('tap to try again', W / 2, H / 2 + 14, C2, 'center');
   }
 }
 
