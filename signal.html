@@ -19,8 +19,6 @@
     touch-action: none;
   }
   canvas {
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
     cursor: pointer;
     /* Fill width in portrait, fill height in landscape, always keep aspect ratio */
     width: min(100vw, calc(100dvh * 160 / 144));
@@ -39,14 +37,12 @@ const C2 = '#306230'; // dark
 const C3 = '#0f380f'; // darkest
 
 // ─── CANVAS SETUP ──────────────────────────────────────────────
-// Internal resolution is 2× for crisp pixels; CSS scales to fill screen.
-const SCALE = 2;
+const SCALE = 4;
 const W = 160, H = 144;
 const canvas = document.getElementById('c');
 canvas.width  = W * SCALE;
 canvas.height = H * SCALE;
 const ctx = canvas.getContext('2d');
-ctx.imageSmoothingEnabled = false;
 ctx.scale(SCALE, SCALE);
 
 // ─── GAME STATE ────────────────────────────────────────────────
