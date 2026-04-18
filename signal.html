@@ -51,6 +51,7 @@ ctx.scale(SCALE, SCALE);
 
 // ─── GAME STATE ────────────────────────────────────────────────
 let state = 'TITLE'; // TITLE | PLAYING | GAMEOVER | WIN
+let screenEnteredAt = 0; // timestamp (ms) when current non-PLAYING screen was entered
 let score = 0;
 let time  = 0;
 let napTime = 0; // accumulated seconds asleep (goal: 60)
@@ -165,6 +166,7 @@ let sleeping = false; // baby is asleep: lids closed, sleep refilling, parent hi
 
 // ─── INPUT ─────────────────────────────────────────────────────
 const SILENCE_AFTER = 0.6; // seconds without a tap = intentional silence
+const SCREEN_LOCK_MS = 2500; // ms before win/lose screens can be dismissed
 let lastTapTime = -999;
 
 function playerIsSilent() {
@@ -173,8 +175,8 @@ function playerIsSilent() {
 
 function onTap() {
   if (state === 'TITLE')    { startGame(); return; }
-  if (state === 'GAMEOVER') { state = 'TITLE'; return; }
-  if (state === 'WIN')      { state = 'TITLE'; return; }
+  if (state === 'GAMEOVER') { if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS) state = 'TITLE'; return; }
+  if (state === 'WIN')      { if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS) state = 'TITLE'; return; }
   const gain  = 22 * Math.pow(Math.max(0, 1 - cry / 105), 2.2);
   cry         = Math.min(100, cry + gain);
   const shakeCap = 3 + (cry / 100) * 12; // more cry = wilder shake ceiling
@@ -225,7 +227,7 @@ function loop(ts) {
 
     // Lose check
     if (needs.hunger <= 0 || needs.clean <= 0 || needs.sleep <= 0) {
-      state = 'GAMEOVER';
+      state = 'GAMEOVER'; screenEnteredAt = Date.now();
     }
 
     // Fall asleep: hug shown, baby silent, not hungry/dirty; probability rises sharply as LOVE drains
@@ -250,7 +252,7 @@ function loop(ts) {
     if (sleeping) {
       needs.sleep = Math.min(100, needs.sleep + 18 * dt);
       napTime = Math.min(60, napTime + dt);
-      if (napTime >= 60) { state = 'WIN'; }
+      if (napTime >= 60) { state = 'WIN'; screenEnteredAt = Date.now(); }
     }
 
     // Eye: close when sleeping; otherwise blink + squint/widen by activity
@@ -531,7 +533,7 @@ function renderGameOver() {
 
   text(formatTime(score), W / 2, H / 2 - 4, C0, 'center', 8);
 
-  if (Math.floor(Date.now() / 600) % 2 === 0) {
+  if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
     text('tap to try again', W / 2, H / 2 + 14, C2, 'center');
   }
 }
@@ -551,7 +553,7 @@ function renderWin() {
   text('they\'re asleep.', W / 2, 66, C1, 'center');
   text('you did it.', W / 2, 78, C2, 'center');
 
-  if (Math.floor(Date.now() / 600) % 2 === 0) {
+  if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
     text('tap to play again', W / 2, H / 2 + 28, C1, 'center');
   }
 }
