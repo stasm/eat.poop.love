@@ -453,39 +453,44 @@ function renderEyelids() {
   const topH     = Math.floor((1 - open) * maxClose + 6);
   const botH     = Math.floor((1 - open) * maxClose + 6);
 
-  // Top lid
-  fill(C3);
-  rect(0, 0, W, topH);
+  const eyeW = W / 2;
+  const eyes = [0, eyeW];
 
-  // Bottom lid
-  rect(0, H - botH, W, botH);
-
-  // Soft edge on top lid — lash curve
-  if (topH > 4) {
-    fill(C2);
-    for (let x = 0; x < W; x++) {
-      const curve = Math.sin((x / W) * Math.PI) * 4;
-      rect(x, topH, 1, Math.ceil(curve));
-    }
-    // Lash dots
+  function drawEye(ex) {
+    // Top and bottom lids
     fill(C3);
-    for (let x = 8; x < W - 8; x += 10) {
-      const cy2 = topH + Math.floor(Math.sin((x / W) * Math.PI) * 3);
-      rect(x, cy2 + 2, 1, 3);
-      rect(x + 4, cy2 + 3, 1, 2);
+    rect(ex, 0, eyeW, topH);
+    rect(ex, H - botH, eyeW, botH);
+
+    // Soft edge on top lid — lash curve
+    if (topH > 4) {
+      fill(C2);
+      for (let x = 0; x < eyeW; x++) {
+        const curve = Math.sin((x / eyeW) * Math.PI) * 4;
+        rect(ex + x, topH, 1, Math.ceil(curve));
+      }
+      // Lash dots
+      fill(C3);
+      for (let x = 8; x < eyeW - 8; x += 10) {
+        const cy2 = topH + Math.floor(Math.sin((x / eyeW) * Math.PI) * 3);
+        rect(ex + x, cy2 + 2, 1, 3);
+        rect(ex + x + 4, cy2 + 3, 1, 2);
+      }
+    }
+
+    // Soft edge on bottom lid
+    if (botH > 4) {
+      fill(C2);
+      for (let x = 0; x < eyeW; x++) {
+        const curve = Math.sin((x / eyeW) * Math.PI) * 3;
+        rect(ex + x, H - botH - Math.ceil(curve), 1, Math.ceil(curve));
+      }
     }
   }
 
-  // Soft edge on bottom lid
-  if (botH > 4) {
-    fill(C2);
-    for (let x = 0; x < W; x++) {
-      const curve = Math.sin((x / W) * Math.PI) * 3;
-      rect(x, H - botH - Math.ceil(curve), 1, Math.ceil(curve));
-    }
-  }
+  eyes.forEach(drawEye);
 
-  // Corner vignette (always)
+  // Corner vignette on outer edges only
   fill(C3);
   for (let r = 0; r < 20; r++) {
     const a = (20 - r) / 20 * 0.6;
@@ -500,16 +505,20 @@ function renderEyelids() {
 function renderTitle() {
   fill(C3); rect(0, 0, W, H);
 
-  // Eyelid frame, half open
+  // Eyelid frame, half open (two eyes)
+  const _eyeW = W / 2;
   fill(C3);
-  rect(0, 0, W, 22);
-  rect(0, H - 22, W, 22);
-  fill(C2);
-  for (let x = 0; x < W; x++) {
-    const c = Math.sin((x / W) * Math.PI) * 4;
-    rect(x, 22, 1, Math.ceil(c));
-    rect(x, H - 22 - Math.ceil(c) * 0.5, 1, Math.ceil(c) * 0.5);
-  }
+  [0, _eyeW].forEach(ex => {
+    rect(ex, 0, _eyeW, 22);
+    rect(ex, H - 22, _eyeW, 22);
+    fill(C2);
+    for (let x = 0; x < _eyeW; x++) {
+      const c = Math.sin((x / _eyeW) * Math.PI) * 4;
+      rect(ex + x, 22, 1, Math.ceil(c));
+      rect(ex + x, H - 22 - Math.ceil(c) * 0.5, 1, Math.ceil(c) * 0.5);
+    }
+    fill(C3);
+  });
 
   text('S I G N A L', W / 2, 46, C0, 'center', 8);
 
