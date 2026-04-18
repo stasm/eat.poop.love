@@ -65,12 +65,11 @@ let needs = { hunger: 80, clean: 90, sleep: 100 };
 let cry = 0;           // 0–100 intensity
 const CRY_DECAY       = 16;   // per second, how fast it falls
 const CRY_SLEEP_COST  = 4.0;  // extra sleep drain per 100 cry per second
-const SLEEP_THRESHOLD = 50;   // rock tool triggers sleep below this
 let babyCriedRecently = false; // so silence doesn't accept before baby cried
 
 // ─── PARENT AI ─────────────────────────────────────────────────
-const TOOLS      = ['bottle', 'diaper', 'rock'];
-const TOOL_NEEDS = { bottle: 'hunger', diaper: 'clean', rock: 'sleep' };
+const TOOLS      = ['bottle', 'diaper', 'hug'];
+const TOOL_NEEDS = { bottle: 'hunger', diaper: 'clean', hug: 'sleep' };
 
 let parent = {};
 function resetParent() {
@@ -82,7 +81,7 @@ function resetParent() {
     showTimer:     0,
     baseCycleTime: 3.5,
     memory:        null,        // last tool that worked
-    weights:       { bottle: 1, diaper: 1, rock: 1 },
+    weights:       { bottle: 1, diaper: 1, hug: 1 },
     sweatAnim:     0,           // visual stress indicator
     silentTimer:   0,           // how long baby has been quiet while showing
   };
@@ -227,14 +226,16 @@ function loop(ts) {
       state = 'GAMEOVER';
     }
 
-    // Fall asleep: rock shown, sleep low, baby silent
-    if (!sleeping && parent.state === 'SHOWING' && parent.tool === 'rock' &&
-        needs.sleep < SLEEP_THRESHOLD && playerIsSilent()) {
-      sleeping = true;
-      parent.memory = 'rock';
-      parent.weights.rock = Math.min(4, parent.weights.rock + 0.5);
-      parent.state = 'IDLE';
-      parent.tool  = null;
+    // Fall asleep: hug shown, baby silent; probability rises sharply as LOVE drains
+    if (!sleeping && parent.state === 'SHOWING' && parent.tool === 'hug' && playerIsSilent()) {
+      const sleepRate = 10 * Math.pow(1 - needs.sleep / 100, 2.5);
+      if (Math.random() < sleepRate * dt) {
+        sleeping = true;
+        parent.memory = 'hug';
+        parent.weights.hug = Math.min(4, parent.weights.hug + 0.5);
+        parent.state = 'IDLE';
+        parent.tool  = null;
+      }
     }
 
     // Wake up if player taps
@@ -402,7 +403,7 @@ function renderTool(tool) {
     dot(C3, tx+10,ty+1,  2, 2);
     text('DIAPER', tx-4, ty+24, C3);
 
-  } else if (tool === 'rock') {
+  } else if (tool === 'hug') {
     // Swaddled bundle, rocking
     const rock = Math.sin(time * 5) * 2;
     ctx.save();
