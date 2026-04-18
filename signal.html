@@ -55,9 +55,10 @@ maskCanvas.width = W; maskCanvas.height = H;
 const mctx = maskCanvas.getContext('2d');
 
 // ─── GAME STATE ────────────────────────────────────────────────
-let state = 'TITLE'; // TITLE | PLAYING | GAMEOVER
+let state = 'TITLE'; // TITLE | PLAYING | GAMEOVER | WIN
 let score = 0;
 let time  = 0;
+let napTime = 0; // accumulated seconds asleep (goal: 60)
 
 // ─── NEEDS ─────────────────────────────────────────────────────
 const NEED_KEYS   = ['hunger', 'clean', 'sleep'];
@@ -177,6 +178,7 @@ function playerIsSilent() {
 function onTap() {
   if (state === 'TITLE')    { startGame(); return; }
   if (state === 'GAMEOVER') { state = 'TITLE'; return; }
+  if (state === 'WIN')      { state = 'TITLE'; return; }
   const gain  = 22 * Math.pow(Math.max(0, 1 - cry / 105), 2.2);
   cry         = Math.min(100, cry + gain);
   shake       = Math.min(shake + 1.5, 4);
@@ -187,10 +189,11 @@ canvas.addEventListener('mousedown', onTap);
 canvas.addEventListener('touchstart', e => { e.preventDefault(); onTap(); }, { passive: false });
 
 function startGame() {
-  state  = 'PLAYING';
-  score  = 0;
-  time   = 0;
-  cry    = 0;
+  state   = 'PLAYING';
+  score   = 0;
+  time    = 0;
+  napTime = 0;
+  cry     = 0;
   shake  = 0;
   eyeOpen = 1;
   blinkTimer = 2 + Math.random() * 3;
@@ -243,9 +246,11 @@ function loop(ts) {
       sleeping = false;
     }
 
-    // Refill sleep while sleeping
+    // Refill sleep while sleeping; accumulate nap time toward goal
     if (sleeping) {
       needs.sleep = Math.min(100, needs.sleep + 18 * dt);
+      napTime = Math.min(60, napTime + dt);
+      if (napTime >= 60) { state = 'WIN'; }
     }
 
     // Eye: close when sleeping; otherwise blink + squint/widen by activity
@@ -304,6 +309,7 @@ function formatTime(s) {
 function render() {
   if (state === 'TITLE')    { renderTitle();   return; }
   if (state === 'GAMEOVER') { renderGameOver(); return; }
+  if (state === 'WIN')      { renderWin();      return; }
 
   const sx = shake > 0 ? (Math.random() - 0.5) * shake * 0.6 : 0;
   const sy = shake > 0 ? (Math.random() - 0.5) * shake * 0.3 : 0;
@@ -451,29 +457,17 @@ function renderHUD() {
     if (fw > 0) dot(C2, b.x + 1, baseY + 9, fw, bh - 2);
   }
 
-  // Cry meter
-  const cy = baseY + 22;
-  text('CRY', 6, cy + 6, C3);
-
-  dot(C2, 6, cy + 8, W - 12, 10);
-
-  const dispCry = Math.pow(cry / 100, 0.65) * 100;
-  const cw      = Math.floor((dispCry / 100) * (W - 14));
-  for (let i = 0; i < cw; i++) {
-    const ratio = i / (W - 14);
-    const fc    = ratio < 0.45 ? C1 : ratio < 0.78 ? C2 : C3;
-    dot(fc, 7 + i, cy + 9, 1, 8);
+  // Nap progress bar (big)
+  const ny = baseY + 16; // y=108
+  const zLabel = sleeping ? 'Z'.repeat((Math.floor(time * 1.2) % 3) + 1) : 'ZZZ';
+  text(zLabel, 6, ny + 6, sleeping ? C0 : C3);
+  text(formatTime(Math.floor(napTime)) + '/1:00', W - 4, ny + 6, C3, 'right');
+  dot(C3, 6,  ny + 8,  W - 12, 22);
+  dot(C0, 7,  ny + 9,  W - 14, 20);
+  const nfw = Math.floor((napTime / 60) * (W - 14));
+  if (nfw > 0) {
+    dot(C2, 7, ny + 9, nfw, 20);
   }
-
-  // Tap hint when silent
-  if (cry < 5 && state === 'PLAYING') {
-    if (Math.floor(time * 2) % 2 === 0) {
-      text('tap to cry', W / 2, cy + 8 + 5, C2, 'center');
-    }
-  }
-
-  // Score
-  text(formatTime(score), W - 4, baseY + 6, C3, 'right');
 }
 
 // ── Eye aperture (POV frame) ──
@@ -525,7 +519,7 @@ function renderTitle() {
   text('Eat. Poop. Love.', W / 2, 46, C0, 'center', 8);
 
   text('you are a newborn.', W / 2, 66, C1, 'center');
-  text('you can only communicate by crying.', W / 2, 76, C1, 'center');
+  text('you communicate by crying.', W / 2, 76, C1, 'center');
   text('...or by not crying.', W / 2, 86, C2, 'center');
 
   if (Math.floor(Date.now() / 550) % 2 === 0) {
@@ -541,6 +535,26 @@ function renderGameOver() {
 
   if (Math.floor(Date.now() / 600) % 2 === 0) {
     text('tap to try again', W / 2, H / 2 + 14, C2, 'center');
+  }
+}
+
+// ─── WIN ───────────────────────────────────────────────────────
+function renderWin() {
+  fill(C3); rect(0, 0, W, H);
+
+  // Thin sleeping slit
+  ctx.fillStyle = C3;
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  eyePath(W / 2, 110, 7);
+  ctx.fill('evenodd');
+
+  text('1 whole minute.', W / 2, 46, C0, 'center', 8);
+  text('they\'re asleep.', W / 2, 66, C1, 'center');
+  text('you did it.', W / 2, 78, C2, 'center');
+
+  if (Math.floor(Date.now() / 600) % 2 === 0) {
+    text('tap to play again', W / 2, H / 2 + 28, C1, 'center');
   }
 }
 
