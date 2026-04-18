@@ -159,7 +159,10 @@ function updateParent(dt) {
 }
 
 // ─── VISUALS ───────────────────────────────────────────────────
-let eyeOpen  = 1.0;
+let eyeOpen    = 1.0;
+let blinkTimer = 2 + Math.random() * 3;
+let blinkActive = false;
+let blinkT     = 0;
 let shake    = 0;
 let sleeping = false; // baby is asleep: lids closed, sleep refilling, parent hidden
 
@@ -190,6 +193,9 @@ function startGame() {
   cry    = 0;
   shake  = 0;
   eyeOpen = 1;
+  blinkTimer = 2 + Math.random() * 3;
+  blinkActive = false;
+  blinkT = 0;
   needs  = { hunger: 75, clean: 85, sleep: 100 };
   lastTapTime = -999;
   sleeping = false;
@@ -242,12 +248,31 @@ function loop(ts) {
       needs.sleep = Math.min(100, needs.sleep + 18 * dt);
     }
 
-    // Eye: close when sleeping, otherwise track sleep need
+    // Eye: close when sleeping; otherwise blink + squint/widen by activity
     if (sleeping) {
       eyeOpen += (0 - eyeOpen) * dt * 3;
+      blinkActive = false;
+      blinkTimer = 1.5;
     } else {
-      const targetEye = 0.15 + (needs.sleep / 100) * 0.85;
+      let targetEye = 1.0;
+      if (parent.state === 'SHOWING') {
+        if (parent.tool === 'food')   targetEye = 0.55;
+        if (parent.tool === 'diaper') targetEye = 1.2;
+      }
       eyeOpen += (targetEye - eyeOpen) * dt * 1.5;
+
+      blinkTimer -= dt;
+      if (blinkTimer <= 0 && !blinkActive) {
+        blinkActive = true;
+        blinkT = 0;
+      }
+      if (blinkActive) {
+        blinkT += dt / 0.25; // 250 ms total
+        if (blinkT >= 1) {
+          blinkActive = false;
+          blinkTimer = 2 + Math.random() * 4;
+        }
+      }
     }
 
     updateParent(dt);
@@ -463,8 +488,13 @@ function eyePath(cx, hw, eyeH, c) {
 }
 
 function renderEyelids() {
-  const open = Math.max(0, Math.min(1, eyeOpen));
-  const eyeH = Math.round(open * 140 + (sleeping ? 0 : 4));
+  let open = Math.max(0, eyeOpen);
+  if (blinkActive) {
+    const bf = blinkT < 0.5 ? 1 - blinkT * 2 : (blinkT - 0.5) * 2;
+    open *= bf;
+  }
+  const breathe = sleeping ? 0 : 0.025 * Math.sin(lastTs * 0.00083) + 0.015 * Math.sin(lastTs * 0.00141);
+  const eyeH = Math.round((open + breathe) * 140 + (sleeping ? 0 : 4));
 
   ctx.fillStyle = C3;
   ctx.beginPath();
