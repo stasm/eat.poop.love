@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0f380f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  canvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: pointer;
+    /* Fill width in portrait, fill height in landscape, always keep aspect ratio */
+    width: min(100vw, calc(100dvh * 160 / 144));
+    height: min(100dvh, calc(100vw * 144 / 160));
+    display: block;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// ─── PALETTE ───────────────────────────────────────────────────
+const C0 = '#9bbc0f'; // lightest
+const C1 = '#8bac0f'; // light
+const C2 = '#306230'; // dark
+const C3 = '#0f380f'; // darkest
+
+// ─── CANVAS SETUP ──────────────────────────────────────────────
+// Internal resolution is 2× for crisp pixels; CSS scales to fill screen.
+const SCALE = 2;
+const W = 160, H = 144;
+const canvas = document.getElementById('c');
+canvas.width  = W * SCALE;
+canvas.height = H * SCALE;
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+ctx.scale(SCALE, SCALE);
+
+// ─── GAME STATE ────────────────────────────────────────────────
+let state = 'TITLE'; // TITLE | PLAYING | GAMEOVER
+let score = 0;
+let time  = 0;
+
+// ─── NEEDS ─────────────────────────────────────────────────────
+const NEED_KEYS   = ['hunger', 'clean', 'sleep'];
+const NEED_LABELS = { hunger: 'HNG', clean: 'CLN', sleep: 'SLP' };
+const NEED_RATES  = { hunger: 2.8, clean: 1.6, sleep: 0.9 }; // per second drain
+let needs = { hunger: 80, clean: 90, sleep: 100 };
+
+// ─── CRY ───────────────────────────────────────────────────────
+let cry = 0;           // 0–100 intensity
+const CRY_DECAY       = 16;   // per second, how fast it falls
+const CRY_SLEEP_COST  = 4.0;  // extra sleep drain per 100 cry per second
+let babyCriedRecently = false; // so silence doesn't accept before baby cried
+
+// ─── PARENT AI ─────────────────────────────────────────────────
+const TOOLS      = ['bottle', 'diaper', 'rock'];
+const TOOL_NEEDS = { bottle: 'hunger', diaper: 'clean', rock: 'sleep' };
+const TOOL_NAMES = { bottle: 'BOTTLE', diaper: 'DIAPER', rock: 'ROCK' };
+
+let parent = {};
+function resetParent() {
+  parent = {
+    state:         'IDLE',      // IDLE | THINKING | SHOWING
+    tool:          null,
+    thinkTimer:    0,
+    thinkDur:      1.8,
+    showTimer:     0,
+    baseCycleTime: 3.5,
+    memory:        null,        // last tool that worked
+    weights:       { bottle: 1, diaper: 1, rock: 1 },
+    sweatAnim:     0,           // visual stress indicator
+  };
+}
+
+function pickTool() {
+  const w = { ...parent.weights };
+  if (parent.memory) w[parent.memory] *= 2.5;
+  const total = TOOLS.reduce((s, t) => s + w[t], 0);
+  let r = Math.random() * total;
+  for (const t of TOOLS) { r -= w[t]; if (r <= 0) return t; }
+  return TOOLS[Math.floor(Math.random() * TOOLS.length)];
+}
+
+function parentThink() {
+  parent.state      = 'THINKING';
+  parent.thinkTimer = parent.thinkDur;
+  parent.sweatAnim  = 1;
+}
+
+function parentShow(tool) {
+  parent.state     = 'SHOWING';
+  parent.tool      = tool;
+  parent.showTimer = parent.baseCycleTime;
+}
+
+function updateParent(dt) {
+  const cycleSpeed = 1 + (cry / 100) * 1.8; // panic cycles faster at high cry
+
+  if (parent.state === 'IDLE') {
+    if (cry > 12) parentThink();
+
+  } else if (parent.state === 'THINKING') {
+    parent.thinkTimer -= dt;
+    if (parent.thinkTimer <= 0) parentShow(pickTool());
+
+  } else if (parent.state === 'SHOWING') {
+    parent.sweatAnim = Math.max(0, parent.sweatAnim - dt);
+
+    // Always refill the corresponding need while tool is shown
+    const need = TOOL_NEEDS[parent.tool];
+    const otherNeedsSatisfied = needs.hunger > 30 && needs.clean > 30;
+    if (need !== 'sleep' || otherNeedsSatisfied) {
+      needs[need] = Math.min(100, needs[need] + 18 * dt);
+    }
+
+    if (playerIsSilent()) {
+      // Silence: baby is content, parent stays put, learn this tool worked
+      parent.showTimer = parent.baseCycleTime; // pause cycling
+      parent.memory = parent.tool;
+      parent.weights[parent.tool] = Math.min(4, parent.weights[parent.tool] + 0.3 * dt);
+    } else {
+      // Crying: count down to swap
+      parent.showTimer -= dt * cycleSpeed;
+      if (parent.showTimer <= 0) {
+        parent.sweatAnim = 1;
+        let next = pickTool();
+        let tries = 0;
+        while (next === parent.tool && tries++ < 5) next = pickTool();
+        parentShow(next);
+      }
+    }
+  }
+}
+
+// ─── VISUALS ───────────────────────────────────────────────────
+let eyeOpen = 1.0;   // driven by sleep need
+let shake   = 0;
+
+// ─── INPUT ─────────────────────────────────────────────────────
+const SILENCE_AFTER = 0.6; // seconds without a tap = intentional silence
+let lastTapTime = -999;
+
+function playerIsSilent() {
+  return (time - lastTapTime) > SILENCE_AFTER;
+}
+
+function onTap() {
+  if (state === 'TITLE')    { startGame(); return; }
+  if (state === 'GAMEOVER') { state = 'TITLE'; return; }
+  const gain  = 22 * Math.pow(Math.max(0, 1 - cry / 105), 2.2);
+  cry         = Math.min(100, cry + gain);
+  shake       = Math.min(shake + 1.5, 4);
+  lastTapTime = time;
+}
+
+canvas.addEventListener('mousedown', onTap);
+canvas.addEventListener('touchstart', e => { e.preventDefault(); onTap(); }, { passive: false });
+
+function startGame() {
+  state  = 'PLAYING';
+  score  = 0;
+  time   = 0;
+  cry    = 0;
+  shake  = 0;
+  eyeOpen = 1;
+  needs  = { hunger: 75, clean: 85, sleep: 100 };
+  lastTapTime = -999;
+  resetParent();
+}
+
+// ─── MAIN LOOP ─────────────────────────────────────────────────
+let lastTs = 0;
+function loop(ts) {
+  const dt = Math.min((ts - lastTs) / 1000, 0.1);
+  lastTs = ts;
+
+  if (state === 'PLAYING') {
+    time  += dt;
+    score  = Math.floor(time);
+
+    // Cry decay
+    cry   = Math.max(0, cry - CRY_DECAY * dt);
+    shake = Math.max(0, shake - dt * 8);
+
+    // Drain needs
+    for (const key of NEED_KEYS) {
+      let rate = NEED_RATES[key];
+      if (key === 'sleep') rate += (cry / 100) * CRY_SLEEP_COST;
+      needs[key] = Math.max(0, needs[key] - rate * dt);
+    }
+
+    // Lose check
+    if (needs.hunger <= 0 || needs.clean <= 0 || needs.sleep <= 0) {
+      state = 'GAMEOVER';
+    }
+
+    // Eye tracks sleep
+    const targetEye = 0.15 + (needs.sleep / 100) * 0.85;
+    eyeOpen += (targetEye - eyeOpen) * dt * 1.5;
+
+    updateParent(dt);
+  }
+
+  render();
+  requestAnimationFrame(loop);
+}
+
+// ─── DRAW HELPERS ──────────────────────────────────────────────
+function fill(color)                 { ctx.fillStyle = color; }
+function rect(x, y, w, h)           { ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+function dot(color, x, y, w=1, h=1) { fill(color); rect(x, y, w, h); }
+
+function text(str, x, y, color = C3, align = 'left', size = 5) {
+  ctx.fillStyle  = color;
+  ctx.font       = `${size}px monospace`;
+  ctx.textAlign  = align;
+  ctx.fillText(str, x, y);
+}
+
+function formatTime(s) {
+  const m  = Math.floor(s / 60);
+  const ss = s % 60;
+  return `${m}:${ss.toString().padStart(2, '0')}`;
+}
+
+// ─── RENDER ────────────────────────────────────────────────────
+function render() {
+  if (state === 'TITLE')    { renderTitle();   return; }
+  if (state === 'GAMEOVER') { renderGameOver(); return; }
+
+  const sx = shake > 0 ? (Math.random() - 0.5) * shake * 0.6 : 0;
+  const sy = shake > 0 ? (Math.random() - 0.5) * shake * 0.3 : 0;
+
+  ctx.save();
+  ctx.translate(sx, sy);
+
+  // BG
+  fill(C0); rect(0, 0, W, H);
+
+  renderParent();
+  renderDivider();
+  renderHUD();
+
+  ctx.restore();
+
+  renderEyelids(); // always on top, unshaken
+}
+
+// ── Parent area (top 88px) ──
+function renderParent() {
+  const t = time;
+
+  // ── Head ──
+  const hx = 68, hy = 8;
+  // Head blob
+  dot(C3, hx+1, hy,   9, 1);
+  dot(C3, hx,   hy+1,11, 8);
+  dot(C3, hx+1, hy+9, 9, 1);
+
+  // Eyes (expression changes by state)
+  if (parent.state === 'THINKING') {
+    // One raised eyebrow, one squint — confused
+    dot(C0, hx+2, hy+3, 3, 2);
+    dot(C3, hx+2, hy+4, 3, 1); // squint bottom
+    dot(C0, hx+7, hy+2, 3, 3);
+    dot(C3, hx+7, hy+2, 3, 1); // raised brow top
+  } else if (parent.state === 'SHOWING') {
+    // Wide alert eyes
+    dot(C0, hx+2, hy+2, 3, 3);
+    dot(C0, hx+7, hy+2, 3, 3);
+    dot(C3, hx+3, hy+3, 1, 1); // pupils
+    dot(C3, hx+8, hy+3, 1, 1);
+  } else {
+    // Normal
+    dot(C0, hx+2, hy+3, 3, 2);
+    dot(C0, hx+7, hy+3, 3, 2);
+  }
+
+  // Sweat drop (when stressed)
+  if (parent.sweatAnim > 0.3) {
+    dot(C1, hx+12, hy+1, 2, 3);
+    dot(C1, hx+11, hy+3, 1, 1);
+  }
+
+  // ── Body ──
+  dot(C2, hx-6, hy+10, 15, 2); // shoulders
+  dot(C2, hx-2, hy+12,  8, 9); // torso
+
+  // Thinking dots
+  if (parent.state === 'THINKING') {
+    const d = Math.floor(((parent.thinkDur - parent.thinkTimer) / parent.thinkDur) * 4);
+    text('...'.slice(0, Math.max(0, d)), hx + 13, hy + 8, C2);
+  }
+
+  // ── Tool ──
+  if (parent.tool) renderTool(parent.tool);
+}
+
+function renderTool(tool) {
+  const tx = 94, ty = 18;
+
+  if (tool === 'bottle') {
+    // Nipple
+    dot(C2, tx+3, ty,   4, 2);
+    dot(C2, tx+2, ty+2, 6, 1);
+    // Body
+    dot(C2, tx,   ty+3, 10, 18);
+    // Liquid inside
+    dot(C1, tx+1, ty+4, 8, 12);
+    dot(C0, tx+2, ty+5, 6, 10);
+    // Cap lines
+    dot(C2, tx+1, ty+10, 8, 1);
+    dot(C2, tx+1, ty+14, 8, 1);
+    text('BOTTLE', tx-4, ty+27, C3);
+
+  } else if (tool === 'diaper') {
+    // Main pad
+    dot(C2, tx,   ty+4,  14, 12);
+    // Tabs
+    dot(C2, tx+1, ty,     4,  5);
+    dot(C2, tx+9, ty,     4,  5);
+    // Inside (clean white)
+    dot(C0, tx+1, ty+5,  12,  9);
+    // Tab snaps
+    dot(C3, tx+2, ty+1,  2, 2);
+    dot(C3, tx+10,ty+1,  2, 2);
+    text('DIAPER', tx-4, ty+24, C3);
+
+  } else if (tool === 'rock') {
+    // Swaddled bundle, rocking
+    const rock = Math.sin(time * 5) * 2;
+    ctx.save();
+    ctx.translate(tx + 6, ty + 10);
+    ctx.rotate(rock * 0.08);
+    ctx.translate(-(tx + 6), -(ty + 10));
+    // Blanket
+    dot(C2, tx+1, ty+3, 12, 14);
+    dot(C2, tx,   ty+5,  1,  6);
+    dot(C2, tx+13,ty+5,  1,  6);
+    // Face peeking out
+    dot(C1, tx+3, ty,   8,  6);
+    dot(C2, tx+4, ty+1, 6,  4);
+    dot(C0, tx+5, ty+2, 2,  2); // eyes
+    dot(C0, tx+8, ty+2, 2,  2);
+    ctx.restore();
+    text('ROCK', tx, ty+25, C3);
+  }
+}
+
+function renderDivider() {
+  dot(C2, 0, 88, W, 1);
+}
+
+// ── HUD (bottom 56px) ──
+function renderHUD() {
+  const baseY = 92;
+
+  // Need bars
+  const bars = [
+    { key: 'hunger', x: 6  },
+    { key: 'clean',  x: 58 },
+    { key: 'sleep',  x: 110 },
+  ];
+
+  for (const b of bars) {
+    const val      = needs[b.key];
+    const bw       = 40, bh = 6;
+    const critical = val < 25;
+    const flash    = critical && Math.floor(time * 4) % 2 === 0;
+
+    // Label flashes when critical
+    text(NEED_LABELS[b.key], b.x, baseY + 6, flash ? C0 : C3);
+
+    // Bar: dark border, light track, dark fill depleting left to right
+    dot(C3, b.x,     baseY + 8, bw,     bh);
+    dot(C0, b.x + 1, baseY + 9, bw - 2, bh - 2); // empty track (bright)
+    const fw = Math.floor((val / 100) * (bw - 2));
+    if (fw > 0) dot(C2, b.x + 1, baseY + 9, fw, bh - 2); // fill (dark), drains right
+  }
+
+  // Cry meter
+  const cy = baseY + 22;
+  text('CRY', 6, cy + 6, C3);
+
+  // Bar bg
+  dot(C2, 6, cy + 8, W - 12, 10);
+
+  // Fill (display is sqrt-ish so low values look fuller, high values plateau)
+  const dispCry = Math.pow(cry / 100, 0.65) * 100;
+  const cw      = Math.floor((dispCry / 100) * (W - 14));
+  for (let i = 0; i < cw; i++) {
+    const ratio = i / (W - 14);
+    const fc    = ratio < 0.45 ? C1 : ratio < 0.78 ? C2 : C3;
+    dot(fc, 7 + i, cy + 9, 1, 8);
+  }
+
+  // Tap hint when silent
+  if (cry < 5 && state === 'PLAYING') {
+    if (Math.floor(time * 2) % 2 === 0) {
+      text('tap to cry', W / 2, cy + 8 + 5, C2, 'center');
+    }
+  }
+
+  // Score
+  text(formatTime(score), W - 4, baseY + 6, C3, 'right');
+}
+
+// ── Eyelids (POV frame) ──
+function renderEyelids() {
+  const open  = Math.max(0, Math.min(1, eyeOpen));
+  // At open=1: lids just frame the edges. At open=0: fully shut.
+  const topH  = Math.floor((1 - open) * 62 + 6);
+  const botH  = Math.floor((1 - open) * 62 + 6);
+
+  // Top lid
+  fill(C3);
+  rect(0, 0, W, topH);
+
+  // Bottom lid
+  rect(0, H - botH, W, botH);
+
+  // Soft edge on top lid — lash curve
+  if (topH > 4) {
+    fill(C2);
+    for (let x = 0; x < W; x++) {
+      const curve = Math.sin((x / W) * Math.PI) * 4;
+      rect(x, topH, 1, Math.ceil(curve));
+    }
+    // Lash dots
+    fill(C3);
+    for (let x = 8; x < W - 8; x += 10) {
+      const cy2 = topH + Math.floor(Math.sin((x / W) * Math.PI) * 3);
+      rect(x, cy2 + 2, 1, 3);
+      rect(x + 4, cy2 + 3, 1, 2);
+    }
+  }
+
+  // Soft edge on bottom lid
+  if (botH > 4) {
+    fill(C2);
+    for (let x = 0; x < W; x++) {
+      const curve = Math.sin((x / W) * Math.PI) * 3;
+      rect(x, H - botH - Math.ceil(curve), 1, Math.ceil(curve));
+    }
+  }
+
+  // Corner vignette (always)
+  fill(C3);
+  for (let r = 0; r < 20; r++) {
+    const a = (20 - r) / 20 * 0.6;
+    ctx.globalAlpha = a * 0.07;
+    rect(0, 0, 20 - r, 1);
+    rect(W - (20 - r), 0, 20 - r, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ─── TITLE SCREEN ──────────────────────────────────────────────
+function renderTitle() {
+  fill(C3); rect(0, 0, W, H);
+
+  // Eyelid frame, half open
+  fill(C3);
+  rect(0, 0, W, 22);
+  rect(0, H - 22, W, 22);
+  fill(C2);
+  for (let x = 0; x < W; x++) {
+    const c = Math.sin((x / W) * Math.PI) * 4;
+    rect(x, 22, 1, Math.ceil(c));
+    rect(x, H - 22 - Math.ceil(c) * 0.5, 1, Math.ceil(c) * 0.5);
+  }
+
+  text('S I G N A L', W / 2, 46, C0, 'center', 8);
+
+  text('you are a newborn.', W / 2, 66, C1, 'center');
+  text('you cannot speak.', W / 2, 76, C1, 'center');
+  text('silence is your only yes.', W / 2, 86, C2, 'center');
+
+  if (Math.floor(Date.now() / 550) % 2 === 0) {
+    text('— tap to begin —', W / 2, 108, C0, 'center');
+  }
+}
+
+// ─── GAME OVER ─────────────────────────────────────────────────
+function renderGameOver() {
+  fill(C3); rect(0, 0, W, H);
+
+  // Fully closed lids
+  fill(C3);
+  rect(0, 0, W, H * 0.42);
+  rect(0, H * 0.58, W, H * 0.42);
+  fill(C2);
+  for (let x = 0; x < W; x++) {
+    const c = Math.sin((x / W) * Math.PI) * 5;
+    rect(x, H * 0.42, 1, Math.ceil(c));
+  }
+
+  text('z z z', W / 2, H / 2 + 2, C1, 'center', 6);
+  text(`survived  ${formatTime(score)}`, W / 2, H / 2 + 16, C0, 'center');
+
+  if (Math.floor(Date.now() / 600) % 2 === 0) {
+    text('tap to try again', W / 2, H / 2 + 32, C2, 'center');
+  }
+}
+
+// ─── GO ────────────────────────────────────────────────────────
+requestAnimationFrame(ts => { lastTs = ts; requestAnimationFrame(loop); });
+</script>
+</body>
+</html>
