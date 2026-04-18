@@ -49,6 +49,11 @@ const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 ctx.scale(SCALE, SCALE);
 
+// Offscreen canvas for eye mask compositing (avoids even-odd overlap artifacts)
+const maskCanvas = document.createElement('canvas');
+maskCanvas.width = W; maskCanvas.height = H;
+const mctx = maskCanvas.getContext('2d');
+
 // ─── GAME STATE ────────────────────────────────────────────────
 let state = 'TITLE'; // TITLE | PLAYING | GAMEOVER
 let score = 0;
@@ -446,79 +451,46 @@ function renderHUD() {
   text(formatTime(score), W - 4, baseY + 6, C3, 'right');
 }
 
-// ── Eyelids (POV frame) ──
+// ── Eye aperture (POV frame) ──
+// Football shape: sharp corners at left/right, arc on top/bottom.
+// eyeH is the bezier control offset; actual half-height = eyeH / 2.
+function eyePath(cx, hw, eyeH, c) {
+  c = c || ctx;
+  const lx = cx - hw, rx = cx + hw, midY = H / 2;
+  c.moveTo(lx, midY);
+  c.quadraticCurveTo(cx, midY - eyeH, rx, midY);
+  c.quadraticCurveTo(cx, midY + eyeH, lx, midY);
+}
+
 function renderEyelids() {
-  const open     = Math.max(0, Math.min(1, eyeOpen));
-  const maxClose = sleeping ? H / 2 : 62; // sleeping: lids travel to center and overlap
-  const topH     = Math.floor((1 - open) * maxClose + 6);
-  const botH     = Math.floor((1 - open) * maxClose + 6);
+  const open = Math.max(0, Math.min(1, eyeOpen));
+  const eyeH = Math.round(open * 140 + (sleeping ? 0 : 4));
 
-  const eyeW = W / 2;
-  const eyes = [0, eyeW];
+  ctx.fillStyle = C3;
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  if (eyeH > 0) eyePath(W / 2, 120, eyeH);
+  ctx.fill('evenodd');
 
-  function drawEye(ex) {
-    // Top and bottom lids
-    fill(C3);
-    rect(ex, 0, eyeW, topH);
-    rect(ex, H - botH, eyeW, botH);
-
-    // Soft edge on top lid — lash curve
-    if (topH > 4) {
-      fill(C2);
-      for (let x = 0; x < eyeW; x++) {
-        const curve = Math.sin((x / eyeW) * Math.PI) * 4;
-        rect(ex + x, topH, 1, Math.ceil(curve));
-      }
-      // Lash dots
-      fill(C3);
-      for (let x = 8; x < eyeW - 8; x += 10) {
-        const cy2 = topH + Math.floor(Math.sin((x / eyeW) * Math.PI) * 3);
-        rect(ex + x, cy2 + 2, 1, 3);
-        rect(ex + x + 4, cy2 + 3, 1, 2);
-      }
-    }
-
-    // Soft edge on bottom lid
-    if (botH > 4) {
-      fill(C2);
-      for (let x = 0; x < eyeW; x++) {
-        const curve = Math.sin((x / eyeW) * Math.PI) * 3;
-        rect(ex + x, H - botH - Math.ceil(curve), 1, Math.ceil(curve));
-      }
-    }
+  if (eyeH > 1) {
+    ctx.strokeStyle = C2;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    eyePath(W / 2, 120, eyeH);
+    ctx.stroke();
   }
-
-  eyes.forEach(drawEye);
-
-  // Corner vignette on outer edges only
-  fill(C3);
-  for (let r = 0; r < 20; r++) {
-    const a = (20 - r) / 20 * 0.6;
-    ctx.globalAlpha = a * 0.07;
-    rect(0, 0, 20 - r, 1);
-    rect(W - (20 - r), 0, 20 - r, 1);
-  }
-  ctx.globalAlpha = 1;
 }
 
 // ─── TITLE SCREEN ──────────────────────────────────────────────
 function renderTitle() {
   fill(C3); rect(0, 0, W, H);
 
-  // Eyelid frame, half open (two eyes)
-  const _eyeW = W / 2;
-  fill(C3);
-  [0, _eyeW].forEach(ex => {
-    rect(ex, 0, _eyeW, 22);
-    rect(ex, H - 22, _eyeW, 22);
-    fill(C2);
-    for (let x = 0; x < _eyeW; x++) {
-      const c = Math.sin((x / _eyeW) * Math.PI) * 4;
-      rect(ex + x, 22, 1, Math.ceil(c));
-      rect(ex + x, H - 22 - Math.ceil(c) * 0.5, 1, Math.ceil(c) * 0.5);
-    }
-    fill(C3);
-  });
+  // Eye aperture frame, half-open
+  ctx.fillStyle = C3;
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  eyePath(W / 2, 100, 50);
+  ctx.fill('evenodd');
 
   text('S I G N A L', W / 2, 46, C0, 'center', 8);
 
