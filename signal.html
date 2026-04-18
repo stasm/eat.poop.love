@@ -122,10 +122,12 @@ function updateParent(dt) {
   } else if (parent.state === 'SHOWING') {
     parent.sweatAnim = Math.max(0, parent.sweatAnim - dt);
 
-    // Refill the corresponding need while tool is shown; sleep is handled by the sleeping state
+    // Refill the corresponding need while tool is shown; sleep is handled by the sleeping state.
+    // Fill rate drops as the need is satisfied: full baby barely sips, empty one gulps.
     const need = TOOL_NEEDS[parent.tool];
     if (need !== 'sleep') {
-      needs[need] = Math.min(100, needs[need] + 18 * dt);
+      const fillRate = 35 * Math.pow(1 - needs[need] / 100, 0.75);
+      needs[need] = Math.min(100, needs[need] + fillRate * dt);
     }
 
     if (playerIsSilent()) {
