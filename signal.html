@@ -255,12 +255,12 @@ function render() {
   fill(C0); rect(0, 0, W, H);
 
   renderParent();
-  renderDivider();
-  renderHUD();
 
   ctx.restore();
 
   renderEyelids(); // always on top, unshaken
+  renderDivider();
+  renderHUD();
 }
 
 // ── Parent area (top 88px) ──
