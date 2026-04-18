@@ -326,10 +326,10 @@ function render() {
   renderHUD();
 }
 
-// ── Parent area (top 88px) ──
+// ── Parent (centered) ──
 function renderParent() {
   // ── Head ──
-  const hx = 68, hy = 40;
+  const hx = 75, hy = 62;
   // Head blob
   dot(C3, hx+1, hy,   9, 1);
   dot(C3, hx,   hy+1,11, 8);
@@ -375,7 +375,7 @@ function renderParent() {
 }
 
 function renderTool(tool) {
-  const tx = 94, ty = 50;
+  const tx = 101, ty = 72;
 
   if (tool === 'bottle') {
     // Nipple
@@ -425,44 +425,51 @@ function renderTool(tool) {
   }
 }
 
-// ── HUD (bottom 56px) ──
+// ── HUD ──
 function renderHUD() {
-  const baseY = 92;
+  // Nap progress bar at top
+  const napBw = W - 12, napBh = 10;
+  dot(C3, 6, 2,     napBw,     napBh + 2);
+  dot(C0, 7, 3,     napBw - 2, napBh);
+  const nfw = Math.floor((napTime / 60) * (napBw - 2));
+  if (nfw > 0) dot(C2, 7, 3, nfw, napBh);
+  text('try to get a full minute of sleep!', W / 2, 10, C3, 'center', 4);
 
-  // Need bars
+  // Need bars side by side at very bottom
+  const barW = 40, barH = 6;
+  const barY = H - 2 - barH; // 136
   const bars = [
-    { key: 'hunger', x: 6  },
-    { key: 'clean',  x: 58 },
+    { key: 'hunger', x: 10  },
+    { key: 'clean',  x: 60  },
     { key: 'sleep',  x: 110 },
   ];
 
   for (const b of bars) {
-    const val      = needs[b.key];
-    const bw       = 40, bh = 6;
-    const critical     = val < 25;
+    const val = needs[b.key];
+    const critical = val < 25;
     const sleepWarning = b.key !== 'sleep' && val < 50 && !sleeping &&
                          parent.state === 'SHOWING' && parent.tool === 'hug';
     const flash = (critical     && Math.floor(time * 4) % 2 === 0) ||
                   (sleepWarning && Math.floor(time * 2) % 2 === 0);
 
-    text(NEED_LABELS[b.key], b.x, baseY + 6, flash ? C0 : C3);
-
-    dot(C3, b.x,     baseY + 8, bw,     bh);
-    dot(C0, b.x + 1, baseY + 9, bw - 2, bh - 2);
-    const fw = Math.floor((val / 100) * (bw - 2));
-    if (fw > 0) dot(C2, b.x + 1, baseY + 9, fw, bh - 2);
+    text(NEED_LABELS[b.key], b.x, barY - 2, flash ? C0 : C2);
+    dot(C3, b.x,     barY,     barW,     barH);
+    dot(C0, b.x + 1, barY + 1, barW - 2, barH - 2);
+    const fw = Math.floor((val / 100) * (barW - 2));
+    if (fw > 0) dot(C2, b.x + 1, barY + 1, fw, barH - 2);
   }
 
-  // Nap progress bar (big)
-  const ny = baseY + 16; // y=108
-  const zLabel = sleeping ? 'Z'.repeat((Math.floor(time * 1.2) % 3) + 1) : 'ZZZ';
-  text(zLabel, 6, ny + 6, sleeping ? C0 : C3);
-  text(formatTime(Math.floor(napTime)) + '/1:00', W - 4, ny + 6, C3, 'right');
-  dot(C3, 6,  ny + 8,  W - 12, 22);
-  dot(C0, 7,  ny + 9,  W - 14, 20);
-  const nfw = Math.floor((napTime / 60) * (W - 14));
-  if (nfw > 0) {
-    dot(C2, 7, ny + 9, nfw, 20);
+  // ZZZ at center when sleeping — superscript staircase
+  if (sleeping) {
+    const zCount = (Math.floor(time * 1.2) % 3) + 1;
+    const zs = [
+      { x: W / 2 - 7, y: H / 2 + 5, size: 8 },
+      { x: W / 2,     y: H / 2 - 1, size: 6 },
+      { x: W / 2 + 6, y: H / 2 - 6, size: 4 },
+    ];
+    for (let i = 0; i < zCount; i++) {
+      text('z', zs[i].x, zs[i].y, C2, 'center', zs[i].size);
+    }
   }
 }
 
