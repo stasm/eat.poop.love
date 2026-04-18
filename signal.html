@@ -69,7 +69,6 @@ let babyCriedRecently = false; // so silence doesn't accept before baby cried
 // ─── PARENT AI ─────────────────────────────────────────────────
 const TOOLS      = ['bottle', 'diaper', 'rock'];
 const TOOL_NEEDS = { bottle: 'hunger', diaper: 'clean', rock: 'sleep' };
-const TOOL_NAMES = { bottle: 'BOTTLE', diaper: 'DIAPER', rock: 'ROCK' };
 
 let parent = {};
 function resetParent() {
@@ -111,9 +110,11 @@ function updateParent(dt) {
   const cycleSpeed = 1 + (cry / 100) * 1.8; // panic cycles faster at high cry
 
   if (parent.state === 'IDLE') {
+    sleepBlocked = false;
     if (cry > 12) parentThink();
 
   } else if (parent.state === 'THINKING') {
+    sleepBlocked = false;
     parent.thinkTimer -= dt;
     if (parent.thinkTimer <= 0) parentShow(pickTool());
 
@@ -123,7 +124,8 @@ function updateParent(dt) {
     // Always refill the corresponding need while tool is shown
     const need = TOOL_NEEDS[parent.tool];
     const otherNeedsSatisfied = needs.hunger > 30 && needs.clean > 30;
-    if (need !== 'sleep' || otherNeedsSatisfied) {
+    sleepBlocked = need === 'sleep' && !otherNeedsSatisfied;
+    if (!sleepBlocked) {
       needs[need] = Math.min(100, needs[need] + 18 * dt);
     }
 
@@ -149,6 +151,7 @@ function updateParent(dt) {
 // ─── VISUALS ───────────────────────────────────────────────────
 let eyeOpen = 1.0;   // driven by sleep need
 let shake   = 0;
+let sleepBlocked = false; // rocking shown but sleep won't refill
 
 // ─── INPUT ─────────────────────────────────────────────────────
 const SILENCE_AFTER = 0.6; // seconds without a tap = intentional silence
@@ -262,8 +265,6 @@ function render() {
 
 // ── Parent area (top 88px) ──
 function renderParent() {
-  const t = time;
-
   // ── Head ──
   const hx = 68, hy = 8;
   // Head blob
@@ -381,9 +382,11 @@ function renderHUD() {
     const bw       = 40, bh = 6;
     const critical = val < 25;
     const flash    = critical && Math.floor(time * 4) % 2 === 0;
+    const blocked  = b.key === 'sleep' && sleepBlocked;
 
-    // Label flashes when critical
-    text(NEED_LABELS[b.key], b.x, baseY + 6, flash ? C0 : C3);
+    // Label: flashes when critical; shows '?' suffix when sleep is blocked
+    const label = NEED_LABELS[b.key] + (blocked && Math.floor(time * 3) % 2 === 0 ? '?' : '');
+    text(label, b.x, baseY + 6, flash ? C0 : blocked ? C1 : C3);
 
     // Bar: dark border, light track, dark fill depleting left to right
     dot(C3, b.x,     baseY + 8, bw,     bh);
