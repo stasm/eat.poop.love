@@ -228,8 +228,9 @@ function loop(ts) {
       state = 'GAMEOVER';
     }
 
-    // Fall asleep: hug shown, baby silent; probability rises sharply as LOVE drains
-    if (!sleeping && parent.state === 'SHOWING' && parent.tool === 'hug' && playerIsSilent()) {
+    // Fall asleep: hug shown, baby silent, not hungry/dirty; probability rises sharply as LOVE drains
+    if (!sleeping && parent.state === 'SHOWING' && parent.tool === 'hug' && playerIsSilent() &&
+        needs.hunger >= 50 && needs.clean >= 50) {
       const sleepRate = 10 * Math.pow(1 - needs.sleep / 100, 2.5);
       if (Math.random() < sleepRate * dt) {
         sleeping = true;
@@ -440,8 +441,11 @@ function renderHUD() {
   for (const b of bars) {
     const val      = needs[b.key];
     const bw       = 40, bh = 6;
-    const critical = val < 25;
-    const flash    = critical && Math.floor(time * 4) % 2 === 0;
+    const critical     = val < 25;
+    const sleepWarning = b.key !== 'sleep' && val < 50 && !sleeping &&
+                         parent.state === 'SHOWING' && parent.tool === 'hug';
+    const flash = (critical     && Math.floor(time * 4) % 2 === 0) ||
+                  (sleepWarning && Math.floor(time * 2) % 2 === 0);
 
     text(NEED_LABELS[b.key], b.x, baseY + 6, flash ? C0 : C3);
 
