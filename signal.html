@@ -170,7 +170,7 @@ const SCREEN_LOCK_MS = 2500; // ms before win/lose screens can be dismissed
 let lastTapTime = -999;
 
 function playerIsSilent() {
-  return (time - lastTapTime) > SILENCE_AFTER;
+  return (time - lastTapTime) > SILENCE_AFTER * (1 + cry / 100);
 }
 
 function onTap() {
