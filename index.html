@@ -323,48 +323,45 @@ function render() {
   renderHUD();
 }
 
-// ── Parent (centered) ──
+// ── Parent (right side, facing left) ──
 function renderParent() {
   // ── Head ──
-  const hx = 75, hy = 62;
-  // Head blob
+  const hx = 108, hy = 55;
+  // Head blob (symmetric)
   dot(C3, hx+1, hy,   9, 1);
   dot(C3, hx,   hy+1,11, 8);
   dot(C3, hx+1, hy+9, 9, 1);
 
-  // Eyes (expression changes by state)
+  // Eyes mirrored to face left (mirror formula: new_dx = 11 - old_dx - w)
   if (parent.state === 'THINKING') {
-    // One raised eyebrow, one squint — confused
-    dot(C0, hx+2, hy+3, 3, 2);
-    dot(C3, hx+2, hy+4, 3, 1); // squint bottom
-    dot(C0, hx+7, hy+2, 3, 3);
-    dot(C3, hx+7, hy+2, 3, 1); // raised brow top
+    dot(C0, hx+6, hy+3, 3, 2); // squint (near side)
+    dot(C3, hx+6, hy+4, 3, 1);
+    dot(C0, hx+1, hy+2, 3, 3); // raised brow (far side)
+    dot(C3, hx+1, hy+2, 3, 1);
   } else if (parent.state === 'SHOWING') {
-    // Wide alert eyes
-    dot(C0, hx+2, hy+2, 3, 3);
-    dot(C0, hx+7, hy+2, 3, 3);
-    dot(C3, hx+3, hy+3, 1, 1); // pupils
-    dot(C3, hx+8, hy+3, 1, 1);
+    dot(C0, hx+6, hy+2, 3, 3);
+    dot(C0, hx+1, hy+2, 3, 3);
+    dot(C3, hx+7, hy+3, 1, 1); // pupils
+    dot(C3, hx+2, hy+3, 1, 1);
   } else {
-    // Normal
-    dot(C0, hx+2, hy+3, 3, 2);
-    dot(C0, hx+7, hy+3, 3, 2);
+    dot(C0, hx+6, hy+3, 3, 2);
+    dot(C0, hx+1, hy+3, 3, 2);
   }
 
-  // Sweat drop (when stressed)
+  // Sweat drop — left of head (facing direction)
   if (parent.sweatAnim > 0.3) {
-    dot(C1, hx+12, hy+1, 2, 3);
-    dot(C1, hx+11, hy+3, 1, 1);
+    dot(C1, hx-3, hy+1, 2, 3);
+    dot(C1, hx-1, hy+3, 1, 1);
   }
 
   // ── Body ──
   dot(C2, hx-6, hy+10, 15, 2); // shoulders
   dot(C2, hx-2, hy+12,  8, 9); // torso
 
-  // Thinking dots
+  // Thinking dots — toward center (left of parent)
   if (parent.state === 'THINKING') {
     const d = Math.floor(((parent.thinkDur - parent.thinkTimer) / parent.thinkDur) * 4);
-    text('...'.slice(0, Math.max(0, d)), hx + 13, hy + 8, C2);
+    text('...'.slice(0, Math.max(0, d)), hx - 12, hy + 8, C2);
   }
 
   // ── Tool ──
@@ -372,7 +369,7 @@ function renderParent() {
 }
 
 function renderTool(tool) {
-  const tx = 101, ty = 72;
+  const tx = 68, ty = 65;
 
   if (tool === 'bottle') {
     // Nipple
@@ -432,13 +429,12 @@ function renderHUD() {
   if (nfw > 0) dot(C2, 7, 3, nfw, napBh);
   text('try to get a full minute of sleep!', W / 2, 10, C3, 'center', 4);
 
-  // Need bars side by side at very bottom
-  const barW = 40, barH = 6;
-  const barY = H - 2 - barH; // 136
+  // Need bars stacked vertically on the left, centered on screen
+  const barW = 30, barH = 6, barX = 4;
   const bars = [
-    { key: 'hunger', x: 10  },
-    { key: 'clean',  x: 60  },
-    { key: 'sleep',  x: 110 },
+    { key: 'hunger', y: 49 },
+    { key: 'clean',  y: 69 },
+    { key: 'sleep',  y: 89 },
   ];
 
   for (const b of bars) {
@@ -449,11 +445,11 @@ function renderHUD() {
     const flash = (critical     && Math.floor(time * 4) % 2 === 0) ||
                   (sleepWarning && Math.floor(time * 2) % 2 === 0);
 
-    text(NEED_LABELS[b.key], b.x, barY - 2, flash ? C0 : C2);
-    dot(C3, b.x,     barY,     barW,     barH);
-    dot(C0, b.x + 1, barY + 1, barW - 2, barH - 2);
+    text(NEED_LABELS[b.key], barX, b.y - 3, flash ? C0 : C2);
+    dot(C3, barX,     b.y,     barW,     barH);
+    dot(C0, barX + 1, b.y + 1, barW - 2, barH - 2);
     const fw = Math.floor((val / 100) * (barW - 2));
-    if (fw > 0) dot(C2, b.x + 1, barY + 1, fw, barH - 2);
+    if (fw > 0) dot(C2, barX + 1, b.y + 1, fw, barH - 2);
   }
 
   // ZZZ at center when sleeping — superscript staircase
