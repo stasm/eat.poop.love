@@ -70,6 +70,14 @@ let babyCriedRecently = false; // so silence doesn't accept before baby cried
 const TOOLS      = ['bottle', 'diaper', 'hug'];
 const TOOL_NEEDS = { bottle: 'hunger', diaper: 'clean', hug: 'sleep' };
 
+const BUBBLE_THINKING = ['hmm...', 'wait...', 'is it...?', 'oh no...', 'again??', 'ok ok ok'];
+const BUBBLE_BOTTLE   = ['hungry?', 'here!', 'drink up', 'eat up!'];
+const BUBBLE_DIAPER   = ['yucky?', 'here!', 'clean up!', 'all done?'];
+const BUBBLE_HUG      = ['shh...', 'come here', 'sleepy?', 'there...'];
+const BUBBLE_HAPPY    = ['yes!', 'phew!', 'got it!', 'ahhh...'];
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
 let parent = {};
 function resetParent() {
   parent = {
@@ -85,6 +93,8 @@ function resetParent() {
     weights:       { bottle: 1, diaper: 1, hug: 1 },
     sweatAnim:     0,           // visual stress indicator
     silentTimer:   0,           // how long baby has been quiet while showing
+    bubbleText:    null,        // current speech bubble text
+    bubbleRelaxed: false,       // true once bubble switched to happy text
   };
 }
 
@@ -98,17 +108,22 @@ function pickTool() {
 }
 
 function parentThink() {
-  parent.state      = 'THINKING';
-  parent.thinkTimer = parent.thinkDur;
-  parent.sweatAnim  = 1;
-  parent.xOff       = 175; // run in from off-screen right
+  parent.state        = 'THINKING';
+  parent.thinkTimer   = parent.thinkDur;
+  parent.sweatAnim    = 1;
+  parent.xOff         = 175; // run in from off-screen right
+  parent.bubbleText   = pick(BUBBLE_THINKING);
+  parent.bubbleRelaxed = false;
 }
 
 function parentShow(tool) {
-  parent.state       = 'SHOWING';
-  parent.tool        = tool;
-  parent.showTimer   = parent.baseCycleTime;
-  parent.silentTimer = 0;
+  parent.state        = 'SHOWING';
+  parent.tool         = tool;
+  parent.showTimer    = parent.baseCycleTime;
+  parent.silentTimer  = 0;
+  const pool = { bottle: BUBBLE_BOTTLE, diaper: BUBBLE_DIAPER, hug: BUBBLE_HUG };
+  parent.bubbleText   = pick(pool[tool]);
+  parent.bubbleRelaxed = false;
 }
 
 function updateParent(dt) {
@@ -138,13 +153,18 @@ function updateParent(dt) {
       parent.memory = parent.tool;
       parent.weights[parent.tool] = Math.min(4, parent.weights[parent.tool] + 0.3 * dt);
       parent.silentTimer += dt;
+      if (!parent.bubbleRelaxed && parent.silentTimer >= 1.2 && cry <= 0) {
+        parent.bubbleRelaxed = true;
+        parent.bubbleText = pick(BUBBLE_HAPPY);
+      }
       if (parent.silentTimer >= 3.5) {
         parent.state = 'DEPARTING';
         parent.silentTimer = 0;
       }
     } else {
-      // Crying: reset silence streak, count down to swap
+      // Crying: reset silence streak and happy bubble, count down to swap
       parent.silentTimer = 0;
+      parent.bubbleRelaxed = false;
       parent.showTimer -= dt * cycleSpeed;
       if (parent.showTimer <= 0) {
         parent.sweatAnim = 1;
@@ -403,7 +423,30 @@ function renderParent() {
 
   // ── Tool ──
   if (parent.tool) renderTool(parent.tool);
+
+  // ── Speech bubble ──
+  if (parent.bubbleText &&
+      (parent.state === 'THINKING' || parent.state === 'SHOWING' ||
+       parent.state === 'ENTERING' || parent.state === 'LEAVING')) {
+    renderBubble(parent.bubbleText, 38, 26);
+  }
+
   ctx.restore();
+}
+
+function renderBubble(str, bx, by) {
+  ctx.font = '5px monospace';
+  const tw = Math.ceil(ctx.measureText(str).width);
+  const pad = 3;
+  const bw = tw + pad * 2;
+  const bh = 12;
+  // Box
+  dot(COLOR_DARKEST,   bx,         by,         bw + 2, bh);
+  dot(COLOR_BRIGHTEST, bx + 1,     by + 1,     bw,     bh - 2);
+  // Tail pointing right toward parent head
+  dot(COLOR_DARKEST,   bx + bw + 2, by + 3,    2,      2);
+  dot(COLOR_DARKEST,   bx + bw + 4, by + 4,    1,      1);
+  text(str, bx + 1 + pad, by + bh - 3, COLOR_DARKEST);
 }
 
 function renderTool(tool) {
