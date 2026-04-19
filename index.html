@@ -31,18 +31,18 @@
 <canvas id="c"></canvas>
 <script>
 // ─── PALETTE ───────────────────────────────────────────────────
-const C0 = '#9bbc0f'; // lightest
-const C1 = '#8bac0f'; // light
-const C2 = '#306230'; // dark
-const C3 = '#0f380f'; // darkest
+const COLOR_BRIGHTEST = '#9bbc0f'; // lightest
+const COLOR_BRIGHT = '#8bac0f'; // light
+const COLOR_DARK = '#306230'; // dark
+const COLOR_DARKEST = '#0f380f'; // darkest
 
 // ─── CANVAS SETUP ──────────────────────────────────────────────
 const SCALE = 4;
 const W = 160, H = 144;
 const MARGIN = 40; // extra pixels on each side for eye corners
-const CW = W + 2 * MARGIN; // canvas width = 240
+const CANVAS_WIDTH = W + 2 * MARGIN; // canvas width = 240
 const canvas = document.getElementById('c');
-canvas.width  = CW * SCALE;
+canvas.width  = CANVAS_WIDTH * SCALE;
 canvas.height = H * SCALE;
 const ctx = canvas.getContext('2d');
 ctx.scale(SCALE, SCALE);
@@ -321,7 +321,7 @@ function fill(color)                 { ctx.fillStyle = color; }
 function rect(x, y, w, h)           { ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 function dot(color, x, y, w=1, h=1) { fill(color); rect(x, y, w, h); }
 
-function text(str, x, y, color = C3, align = 'left', size = 5) {
+function text(str, x, y, color = COLOR_DARKEST, align = 'left', size = 5) {
   ctx.fillStyle  = color;
   ctx.font       = `${size}px monospace`;
   ctx.textAlign  = align;
@@ -347,7 +347,7 @@ function render() {
   ctx.translate(sx, sy);
 
   // BG
-  fill(C0); rect(-MARGIN, 0, CW, H);
+  fill(COLOR_BRIGHTEST); rect(-MARGIN, 0, CANVAS_WIDTH, H);
 
   if (!sleeping) renderParent();
 
@@ -365,40 +365,40 @@ function renderParent() {
   // ── Head ──
   const hx = 108, hy = 55;
   // Head blob (symmetric)
-  dot(C3, hx+1, hy,   9, 1);
-  dot(C3, hx,   hy+1,11, 8);
-  dot(C3, hx+1, hy+9, 9, 1);
+  dot(COLOR_DARKEST, hx+1, hy,   9, 1);
+  dot(COLOR_DARKEST, hx,   hy+1,11, 8);
+  dot(COLOR_DARKEST, hx+1, hy+9, 9, 1);
 
   // Eyes mirrored to face left (mirror formula: new_dx = 11 - old_dx - w)
   if (parent.state === 'THINKING') {
-    dot(C0, hx+6, hy+3, 3, 2); // squint (near side)
-    dot(C3, hx+6, hy+4, 3, 1);
-    dot(C0, hx+1, hy+2, 3, 3); // raised brow (far side)
-    dot(C3, hx+1, hy+2, 3, 1);
+    dot(COLOR_BRIGHTEST, hx+6, hy+3, 3, 2); // squint (near side)
+    dot(COLOR_DARKEST, hx+6, hy+4, 3, 1);
+    dot(COLOR_BRIGHTEST, hx+1, hy+2, 3, 3); // raised brow (far side)
+    dot(COLOR_DARKEST, hx+1, hy+2, 3, 1);
   } else if (parent.state === 'SHOWING') {
-    dot(C0, hx+6, hy+2, 3, 3);
-    dot(C0, hx+1, hy+2, 3, 3);
-    dot(C3, hx+7, hy+3, 1, 1); // pupils
-    dot(C3, hx+2, hy+3, 1, 1);
+    dot(COLOR_BRIGHTEST, hx+6, hy+2, 3, 3);
+    dot(COLOR_BRIGHTEST, hx+1, hy+2, 3, 3);
+    dot(COLOR_DARKEST, hx+7, hy+3, 1, 1); // pupils
+    dot(COLOR_DARKEST, hx+2, hy+3, 1, 1);
   } else {
-    dot(C0, hx+6, hy+3, 3, 2);
-    dot(C0, hx+1, hy+3, 3, 2);
+    dot(COLOR_BRIGHTEST, hx+6, hy+3, 3, 2);
+    dot(COLOR_BRIGHTEST, hx+1, hy+3, 3, 2);
   }
 
   // Sweat drop — left of head (facing direction)
   if (parent.sweatAnim > 0.3) {
-    dot(C1, hx-3, hy+1, 2, 3);
-    dot(C1, hx-1, hy+3, 1, 1);
+    dot(COLOR_BRIGHT, hx-3, hy+1, 2, 3);
+    dot(COLOR_BRIGHT, hx-1, hy+3, 1, 1);
   }
 
   // ── Body ──
-  dot(C2, hx-6, hy+10, 15, 2); // shoulders
-  dot(C2, hx-2, hy+12,  8, 9); // torso
+  dot(COLOR_DARK, hx-6, hy+10, 15, 2); // shoulders
+  dot(COLOR_DARK, hx-2, hy+12,  8, 9); // torso
 
   // Thinking dots — toward center (left of parent)
   if (parent.state === 'THINKING') {
     const d = Math.floor(((parent.thinkDur - parent.thinkTimer) / parent.thinkDur) * 4);
-    text('...'.slice(0, Math.max(0, d)), hx - 12, hy + 8, C2);
+    text('...'.slice(0, Math.max(0, d)), hx - 12, hy + 8, COLOR_DARK);
   }
 
   // ── Tool ──
@@ -411,30 +411,30 @@ function renderTool(tool) {
 
   if (tool === 'bottle') {
     // Nipple
-    dot(C2, tx+3, ty,   4, 2);
-    dot(C2, tx+2, ty+2, 6, 1);
+    dot(COLOR_DARK, tx+3, ty,   4, 2);
+    dot(COLOR_DARK, tx+2, ty+2, 6, 1);
     // Body
-    dot(C2, tx,   ty+3, 10, 18);
+    dot(COLOR_DARK, tx,   ty+3, 10, 18);
     // Liquid inside
-    dot(C1, tx+1, ty+4, 8, 12);
-    dot(C0, tx+2, ty+5, 6, 10);
+    dot(COLOR_BRIGHT, tx+1, ty+4, 8, 12);
+    dot(COLOR_BRIGHTEST, tx+2, ty+5, 6, 10);
     // Cap lines
-    dot(C2, tx+1, ty+10, 8, 1);
-    dot(C2, tx+1, ty+14, 8, 1);
-    text('BOTTLE', tx-4, ty+27, C3);
+    dot(COLOR_DARK, tx+1, ty+10, 8, 1);
+    dot(COLOR_DARK, tx+1, ty+14, 8, 1);
+    text('BOTTLE', tx-4, ty+27, COLOR_DARKEST);
 
   } else if (tool === 'diaper') {
     // Main pad
-    dot(C2, tx,   ty+4,  14, 12);
+    dot(COLOR_DARK, tx,   ty+4,  14, 12);
     // Tabs
-    dot(C2, tx+1, ty,     4,  5);
-    dot(C2, tx+9, ty,     4,  5);
+    dot(COLOR_DARK, tx+1, ty,     4,  5);
+    dot(COLOR_DARK, tx+9, ty,     4,  5);
     // Inside (clean white)
-    dot(C0, tx+1, ty+5,  12,  9);
+    dot(COLOR_BRIGHTEST, tx+1, ty+5,  12,  9);
     // Tab snaps
-    dot(C3, tx+2, ty+1,  2, 2);
-    dot(C3, tx+10,ty+1,  2, 2);
-    text('DIAPER', tx-4, ty+24, C3);
+    dot(COLOR_DARKEST, tx+2, ty+1,  2, 2);
+    dot(COLOR_DARKEST, tx+10,ty+1,  2, 2);
+    text('DIAPER', tx-4, ty+24, COLOR_DARKEST);
 
   } else if (tool === 'hug') {
     // Swaddled bundle, rocking
@@ -444,16 +444,16 @@ function renderTool(tool) {
     ctx.rotate(rock * 0.08);
     ctx.translate(-(tx + 6), -(ty + 10));
     // Blanket
-    dot(C2, tx+1, ty+3, 12, 14);
-    dot(C2, tx,   ty+5,  1,  6);
-    dot(C2, tx+13,ty+5,  1,  6);
+    dot(COLOR_DARK, tx+1, ty+3, 12, 14);
+    dot(COLOR_DARK, tx,   ty+5,  1,  6);
+    dot(COLOR_DARK, tx+13,ty+5,  1,  6);
     // Face peeking out
-    dot(C1, tx+3, ty,   8,  6);
-    dot(C2, tx+4, ty+1, 6,  4);
-    dot(C0, tx+5, ty+2, 2,  2); // eyes
-    dot(C0, tx+8, ty+2, 2,  2);
+    dot(COLOR_BRIGHT, tx+3, ty,   8,  6);
+    dot(COLOR_DARK, tx+4, ty+1, 6,  4);
+    dot(COLOR_BRIGHTEST, tx+5, ty+2, 2,  2); // eyes
+    dot(COLOR_BRIGHTEST, tx+8, ty+2, 2,  2);
     ctx.restore();
-    text('HUG', tx, ty+25, C3);
+    text('HUG', tx, ty+25, COLOR_DARKEST);
   }
 }
 
@@ -461,11 +461,11 @@ function renderTool(tool) {
 function renderHUD() {
   // Nap progress bar at top
   const napBw = W - 12, napBh = 10;
-  dot(C3, 6, 2,     napBw,     napBh + 2);
-  dot(C0, 7, 3,     napBw - 2, napBh);
+  dot(COLOR_DARKEST, 6, 2,     napBw,     napBh + 2);
+  dot(COLOR_BRIGHTEST, 7, 3,     napBw - 2, napBh);
   const nfw = Math.floor((napTime / 60) * (napBw - 2));
-  if (nfw > 0) dot(C2, 7, 3, nfw, napBh);
-  text('try to get a full minute of sleep!', W / 2, 10, C3, 'center', 4);
+  if (nfw > 0) dot(COLOR_DARK, 7, 3, nfw, napBh);
+  text('try to get a full minute of sleep!', W / 2, 10, COLOR_DARKEST, 'center', 4);
 
   // Need bars stacked vertically on the left, centered on screen
   const barW = 30, barH = 6, barX = 4;
@@ -483,11 +483,11 @@ function renderHUD() {
     const flash = (critical     && Math.floor(time * 4) % 2 === 0) ||
                   (sleepWarning && Math.floor(time * 2) % 2 === 0);
 
-    text(NEED_LABELS[b.key], barX, b.y - 3, flash ? C0 : C2);
-    dot(C3, barX,     b.y,     barW,     barH);
-    dot(C0, barX + 1, b.y + 1, barW - 2, barH - 2);
+    text(NEED_LABELS[b.key], barX, b.y - 3, flash ? COLOR_BRIGHTEST : COLOR_DARK);
+    dot(COLOR_DARKEST, barX,     b.y,     barW,     barH);
+    dot(COLOR_BRIGHTEST, barX + 1, b.y + 1, barW - 2, barH - 2);
     const fw = Math.floor((val / 100) * (barW - 2));
-    if (fw > 0) dot(C2, barX + 1, b.y + 1, fw, barH - 2);
+    if (fw > 0) dot(COLOR_DARK, barX + 1, b.y + 1, fw, barH - 2);
   }
 
   // ZZZ at center when sleeping — superscript staircase
@@ -499,7 +499,7 @@ function renderHUD() {
       { x: W / 2 + 6, y: H / 2 - 6, size: 4 },
     ];
     for (let i = 0; i < zCount; i++) {
-      text('z', zs[i].x, zs[i].y, C2, 'center', zs[i].size);
+      text('z', zs[i].x, zs[i].y, COLOR_DARK, 'center', zs[i].size);
     }
   }
 }
@@ -524,14 +524,14 @@ function renderEyelids() {
   const breathe = sleeping ? 0 : 0.025 * Math.sin(lastTs * 0.00083) + 0.015 * Math.sin(lastTs * 0.00141);
   const eyeH = Math.round((open + breathe) * 140 + (sleeping ? 0 : 4));
 
-  ctx.fillStyle = C3;
+  ctx.fillStyle = COLOR_DARKEST;
   ctx.beginPath();
-  ctx.rect(-MARGIN, 0, CW, H);
+  ctx.rect(-MARGIN, 0, CANVAS_WIDTH, H);
   if (eyeH > 0) eyePath(W / 2, W / 2 + MARGIN, eyeH);
   ctx.fill('evenodd');
 
   if (eyeH > 1) {
-    ctx.strokeStyle = C2;
+    ctx.strokeStyle = COLOR_DARK;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     eyePath(W / 2, W / 2 + MARGIN, eyeH);
@@ -541,54 +541,54 @@ function renderEyelids() {
 
 // ─── TITLE SCREEN ──────────────────────────────────────────────
 function renderTitle() {
-  fill(C3); rect(-MARGIN, 0, CW, H);
+  fill(COLOR_DARKEST); rect(-MARGIN, 0, CANVAS_WIDTH, H);
 
   // Eye aperture frame, half-open
-  ctx.fillStyle = C3;
+  ctx.fillStyle = COLOR_DARKEST;
   ctx.beginPath();
-  ctx.rect(-MARGIN, 0, CW, H);
+  ctx.rect(-MARGIN, 0, CANVAS_WIDTH, H);
   eyePath(W / 2, W / 2 + MARGIN, 50);
   ctx.fill('evenodd');
 
-  text('Eat. Poop. Love.', W / 2, 46, C0, 'center', 8);
+  text('Eat. Poop. Love.', W / 2, 46, COLOR_BRIGHTEST, 'center', 8);
 
-  text('you are a newborn.', W / 2, 66, C1, 'center');
-  text('you communicate by crying.', W / 2, 76, C1, 'center');
-  text('...or by not crying.', W / 2, 86, C2, 'center');
+  text('you are a newborn.', W / 2, 66, COLOR_BRIGHT, 'center');
+  text('you communicate by crying.', W / 2, 76, COLOR_BRIGHT, 'center');
+  text('...or by not crying.', W / 2, 86, COLOR_DARK, 'center');
 
   if (Math.floor(Date.now() / 550) % 2 === 0) {
-    text('— tap to begin —', W / 2, 108, C0, 'center');
+    text('— tap to begin —', W / 2, 108, COLOR_BRIGHTEST, 'center');
   }
 }
 
 // ─── GAME OVER ─────────────────────────────────────────────────
 function renderGameOver() {
-  fill(C3); rect(-MARGIN, 0, CW, H);
+  fill(COLOR_DARKEST); rect(-MARGIN, 0, CANVAS_WIDTH, H);
 
-  text('shh...', W / 2, H / 2 - 8, C0, 'center', 8);
+  text('shh...', W / 2, H / 2 - 8, COLOR_BRIGHTEST, 'center', 8);
 
   if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
-    text('tap to try again', W / 2, H / 2 + 10, C2, 'center');
+    text('tap to try again', W / 2, H / 2 + 10, COLOR_DARK, 'center');
   }
 }
 
 // ─── WIN ───────────────────────────────────────────────────────
 function renderWin() {
-  fill(C3); rect(-MARGIN, 0, CW, H);
+  fill(COLOR_DARKEST); rect(-MARGIN, 0, CANVAS_WIDTH, H);
 
   // Thin sleeping slit
-  ctx.fillStyle = C3;
+  ctx.fillStyle = COLOR_DARKEST;
   ctx.beginPath();
-  ctx.rect(-MARGIN, 0, CW, H);
+  ctx.rect(-MARGIN, 0, CANVAS_WIDTH, H);
   eyePath(W / 2, W / 2 + MARGIN, 7);
   ctx.fill('evenodd');
 
-  text('1 whole minute.', W / 2, 46, C0, 'center', 8);
-  text('they\'re asleep.', W / 2, 66, C1, 'center');
-  text('you did it.', W / 2, 78, C2, 'center');
+  text('1 whole minute.', W / 2, 46, COLOR_BRIGHTEST, 'center', 8);
+  text('they\'re asleep.', W / 2, 66, COLOR_BRIGHT, 'center');
+  text('you did it.', W / 2, 78, COLOR_DARK, 'center');
 
   if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
-    text('tap to play again', W / 2, H / 2 + 28, C1, 'center');
+    text('tap to play again', W / 2, H / 2 + 28, COLOR_BRIGHT, 'center');
   }
 }
 
