@@ -58,7 +58,7 @@ let napTime = 0; // accumulated seconds asleep (goal: 60)
 const NEED_KEYS   = ['hunger', 'clean', 'sleep'];
 const NEED_LABELS = { hunger: 'EAT', clean: 'POOP', sleep: 'LOVE' };
 const NEED_RATES  = { hunger: 2.8, clean: 1.6, sleep: 0.9 }; // per second drain
-let needs = { hunger: 80, clean: 90, sleep: 100 };
+let needs = { hunger: 50, clean: 50, sleep: 50 };
 
 // ─── CRY ───────────────────────────────────────────────────────
 let cry = 0;           // 0–100 intensity
@@ -242,7 +242,7 @@ function startGame() {
   blinkTimer = 2 + Math.random() * 3;
   blinkActive = false;
   blinkT = 0;
-  needs  = { hunger: 75, clean: 85, sleep: 100 };
+  needs  = { hunger: 50, clean: 50, sleep: 50 };
   lastTapTime = -999;
   sleeping = false;
   resetParent();
