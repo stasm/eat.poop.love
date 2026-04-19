@@ -220,6 +220,7 @@ let sleeping = false; // baby is asleep: lids closed, sleep refilling, parent hi
 // ─── INPUT ─────────────────────────────────────────────────────
 const SILENCE_AFTER = 0.6; // seconds without a tap = intentional silence
 const SCREEN_LOCK_MS = 2500; // ms before win/lose screens can be dismissed
+const FLAPPY_OFFER_MS = 10000; // ms before win/lose screens offer flappy
 let lastTapTime = -999;
 
 function playerIsSilent() {
@@ -227,9 +228,15 @@ function playerIsSilent() {
 }
 
 function onTap() {
-  if (state === 'TITLE')    { startGame(); return; }
-  if (state === 'GAMEOVER') { if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS) state = 'TITLE'; return; }
-  if (state === 'WIN')      { if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS) state = 'TITLE'; return; }
+  if (state === 'TITLE') { startGame(); return; }
+  if (state === 'GAMEOVER' || state === 'WIN') {
+    const elapsed = Date.now() - screenEnteredAt;
+    if (elapsed >= SCREEN_LOCK_MS) {
+      if (elapsed >= FLAPPY_OFFER_MS) { window.open('flappy.html', '_blank'); state = 'TITLE'; }
+      else { state = 'TITLE'; }
+    }
+    return;
+  }
   const gain  = 22 * Math.pow(Math.max(0, 1 - cry / 105), 2.2);
   cry         = Math.min(100, cry + gain);
   const shakeCap = 3 + (cry / 100) * 12; // more cry = wilder shake ceiling
@@ -617,7 +624,8 @@ function renderGameOver() {
   text('...with your siblings', W / 2, 78, COLOR_DARK, 'center');
 
   if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
-    text('— tap to play again —', W / 2, H / 2 + 28, COLOR_BRIGHTEST, 'center');
+    const offer = Date.now() - screenEnteredAt >= FLAPPY_OFFER_MS;
+    text(offer ? '— tap to play something else? —' : '— tap to play again —', W / 2, H / 2 + 28, offer ? COLOR_BRIGHT : COLOR_BRIGHTEST, 'center');
   }
 }
 
@@ -637,7 +645,8 @@ function renderWin() {
   text('and that\'s just the first year.', W / 2, 78, COLOR_DARK, 'center');
 
   if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
-    text('— tap to play again —', W / 2, H / 2 + 28, COLOR_BRIGHTEST, 'center');
+    const offer = Date.now() - screenEnteredAt >= FLAPPY_OFFER_MS;
+    text(offer ? '— tap to play something else? —' : '— tap to play again —', W / 2, H / 2 + 28, offer ? COLOR_BRIGHT : COLOR_BRIGHTEST, 'center');
   }
 }
 
