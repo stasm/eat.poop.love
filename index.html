@@ -73,8 +73,10 @@ const TOOL_NEEDS = { bottle: 'hunger', diaper: 'clean', hug: 'sleep' };
 let parent = {};
 function resetParent() {
   parent = {
-    state:         'IDLE',      // IDLE | THINKING | SHOWING
+    state:         'IDLE',      // IDLE | THINKING | SHOWING | DEPARTING | LEAVING | ENTERING
     tool:          null,
+    pendingTool:   null,        // queued during LEAVING
+    xOff:          0,           // x offset for run-off animation
     thinkTimer:    0,
     thinkDur:      1.8,
     showTimer:     0,
@@ -99,6 +101,7 @@ function parentThink() {
   parent.state      = 'THINKING';
   parent.thinkTimer = parent.thinkDur;
   parent.sweatAnim  = 1;
+  parent.xOff       = 175; // run in from off-screen right
 }
 
 function parentShow(tool) {
@@ -115,6 +118,7 @@ function updateParent(dt) {
     if (cry > 12) parentThink();
 
   } else if (parent.state === 'THINKING') {
+    parent.xOff = Math.max(0, parent.xOff - 320 * dt);
     parent.thinkTimer -= dt;
     if (parent.thinkTimer <= 0) parentShow(pickTool());
 
@@ -135,8 +139,7 @@ function updateParent(dt) {
       parent.weights[parent.tool] = Math.min(4, parent.weights[parent.tool] + 0.3 * dt);
       parent.silentTimer += dt;
       if (parent.silentTimer >= 3.5) {
-        parent.state = 'IDLE';
-        parent.tool  = null;
+        parent.state = 'DEPARTING';
         parent.silentTimer = 0;
       }
     } else {
@@ -148,8 +151,36 @@ function updateParent(dt) {
         let next = pickTool();
         let tries = 0;
         while (next === parent.tool && tries++ < 5) next = pickTool();
-        parentShow(next);
+        parent.state       = 'LEAVING';
+        parent.pendingTool = next;
       }
+    }
+
+  } else if (parent.state === 'DEPARTING') {
+    parent.xOff += 320 * dt;
+    if (parent.xOff >= 175) {
+      parent.xOff  = 0;
+      parent.tool  = null;
+      parent.state = 'IDLE';
+    }
+
+  } else if (parent.state === 'LEAVING') {
+    parent.sweatAnim = Math.max(0, parent.sweatAnim - dt);
+    parent.xOff += 320 * dt;
+    if (parent.xOff >= 175) {
+      parent.tool        = parent.pendingTool;
+      parent.pendingTool = null;
+      parent.xOff        = 175;
+      parent.state       = 'ENTERING';
+      parent.showTimer   = parent.baseCycleTime;
+      parent.silentTimer = 0;
+    }
+
+  } else if (parent.state === 'ENTERING') {
+    parent.xOff -= 320 * dt;
+    if (parent.xOff <= 0) {
+      parent.xOff  = 0;
+      parent.state = 'SHOWING';
     }
   }
 }
@@ -328,6 +359,9 @@ function render() {
 
 // ── Parent (right side, facing left) ──
 function renderParent() {
+  if (parent.state === 'IDLE') return;
+  ctx.save();
+  ctx.translate(parent.xOff, 0);
   // ── Head ──
   const hx = 108, hy = 55;
   // Head blob (symmetric)
@@ -369,6 +403,7 @@ function renderParent() {
 
   // ── Tool ──
   if (parent.tool) renderTool(parent.tool);
+  ctx.restore();
 }
 
 function renderTool(tool) {
