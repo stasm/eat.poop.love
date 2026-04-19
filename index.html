@@ -91,7 +91,6 @@ function resetParent() {
     baseCycleTime: 3.5,
     memory:        null,        // last tool that worked
     weights:       { bottle: 1, diaper: 1, hug: 1 },
-    sweatAnim:     0,           // visual stress indicator
     silentTimer:   0,           // how long baby has been quiet while showing
     bubbleText:    null,        // current speech bubble text
     bubbleRelaxed: false,       // true once bubble switched to happy text
@@ -110,7 +109,6 @@ function pickTool() {
 function parentThink() {
   parent.state        = 'THINKING';
   parent.thinkTimer   = parent.thinkDur;
-  parent.sweatAnim    = 1;
   parent.xOff         = 175; // run in from off-screen right
   parent.bubbleText   = pick(BUBBLE_THINKING);
   parent.bubbleRelaxed = false;
@@ -138,8 +136,6 @@ function updateParent(dt) {
     if (parent.thinkTimer <= 0) parentShow(pickTool());
 
   } else if (parent.state === 'SHOWING') {
-    parent.sweatAnim = Math.max(0, parent.sweatAnim - dt);
-
     // Refill the corresponding need while tool is shown; sleep is handled by the sleeping state.
     // Fill rate drops as the need is satisfied: full baby barely sips, empty one gulps.
     const need = TOOL_NEEDS[parent.tool];
@@ -167,7 +163,6 @@ function updateParent(dt) {
       parent.bubbleRelaxed = false;
       parent.showTimer -= dt * cycleSpeed;
       if (parent.showTimer <= 0) {
-        parent.sweatAnim = 1;
         let next = pickTool();
         let tries = 0;
         while (next === parent.tool && tries++ < 5) next = pickTool();
@@ -186,7 +181,6 @@ function updateParent(dt) {
     }
 
   } else if (parent.state === 'LEAVING') {
-    parent.sweatAnim = Math.max(0, parent.sweatAnim - dt);
     parent.xOff += 320 * dt;
     if (parent.xOff >= 175) {
       parent.tool          = parent.pendingTool;
@@ -396,9 +390,19 @@ function renderParent() {
   // Eyes mirrored to face left (mirror formula: new_dx = 11 - old_dx - w)
   if (parent.state === 'THINKING') {
     dot(COLOR_BRIGHTEST, hx+6, hy+3, 3, 2); // squint (near side)
-    dot(COLOR_DARKEST, hx+6, hy+4, 3, 1);
+    dot(COLOR_BRIGHT, hx+6, hy+4, 3, 1);
     dot(COLOR_BRIGHTEST, hx+1, hy+2, 3, 3); // raised brow (far side)
-    dot(COLOR_DARKEST, hx+1, hy+2, 3, 1);
+    dot(COLOR_BRIGHT, hx+1, hy+2, 3, 1);
+  } else if (parent.state === 'SHOWING' && parent.bubbleRelaxed) {
+    // Happy squint
+    dot(COLOR_BRIGHTEST, hx+6, hy+3, 3, 2);
+    dot(COLOR_BRIGHTEST, hx+1, hy+3, 3, 2);
+    dot(COLOR_DARK, hx+7, hy+4, 1, 1); // pupils
+    dot(COLOR_DARK, hx+2, hy+4, 1, 1);
+    // Smile
+    dot(COLOR_BRIGHT, hx+3, hy+7, 1, 1);
+    dot(COLOR_BRIGHT, hx+4, hy+8, 3, 1);
+    dot(COLOR_BRIGHT, hx+7, hy+7, 1, 1);
   } else if (parent.state === 'SHOWING') {
     dot(COLOR_BRIGHTEST, hx+6, hy+2, 3, 3);
     dot(COLOR_BRIGHTEST, hx+1, hy+2, 3, 3);
@@ -407,12 +411,6 @@ function renderParent() {
   } else {
     dot(COLOR_BRIGHTEST, hx+6, hy+3, 3, 2);
     dot(COLOR_BRIGHTEST, hx+1, hy+3, 3, 2);
-  }
-
-  // Sweat drop — left of head (facing direction)
-  if (parent.sweatAnim > 0.3) {
-    dot(COLOR_BRIGHT, hx-3, hy+1, 2, 3);
-    dot(COLOR_BRIGHT, hx-1, hy+3, 1, 1);
   }
 
   // ── Body ──
