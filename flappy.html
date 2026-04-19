@@ -82,8 +82,13 @@ const BABY_X     = 38;    // fixed horizontal position
 let state = 'PLAYING';
 let screenEnteredAt = 0;
 let needs, baby, scroll, time, dyingTimer;
+let powerups, powerupTimer;
 
 const DYING_DURATION = 0.7;
+const POWERUP_INTERVAL = 5.5; // seconds between spawns (jittered)
+const POWERUP_SCROLL   = 28;  // matches band scroll speed
+const BOTTLE_W = 6, BOTTLE_H = 11;
+const DIAPER_W = 8, DIAPER_H = 8;
 
 function startGame() {
   state  = 'PLAYING';
@@ -92,6 +97,8 @@ function startGame() {
   dyingTimer = 0;
   needs = { feed: 80, diaper: 90, hug: 100 };
   baby  = { y: H / 2, vy: 0 };
+  powerups    = [];
+  powerupTimer = POWERUP_INTERVAL * (0.6 + Math.random() * 0.4);
 }
 
 function triggerDeath() {
@@ -160,6 +167,8 @@ function loop(ts) {
 
     if (bi === -1) triggerDeath();
 
+    updatePowerups(dt, bounds);
+
     baby.vy = Math.min(baby.vy + gravity() * dt, MAX_FALL);
     baby.y  = Math.max(6, Math.min(H - 6, baby.y + baby.vy * dt));
     if (baby.y <= 6 || baby.y >= H - 6) baby.vy = 0;
@@ -172,6 +181,38 @@ function loop(ts) {
 
   render();
   requestAnimationFrame(loop);
+}
+
+// ─── POWERUPS ──────────────────────────────────────────────────
+function spawnPowerup(bounds) {
+  const type = Math.random() < 0.5 ? 'bottle' : 'diaper';
+  const bi   = type === 'bottle' ? 0 : 2; // EAT=0, POOP=2
+  const b    = bounds[bi];
+  const ph   = type === 'bottle' ? BOTTLE_H : DIAPER_H;
+  if (b.h < ph + 6) return; // band too thin to fit
+  const y = b.y + 3 + Math.random() * (b.h - ph - 6);
+  powerups.push({ type, x: W + 12, y });
+}
+
+function updatePowerups(dt, bounds) {
+  powerupTimer -= dt;
+  if (powerupTimer <= 0) {
+    spawnPowerup(bounds);
+    powerupTimer = POWERUP_INTERVAL * (0.7 + Math.random() * 0.6);
+  }
+
+  const bx = BABY_X, by = baby.y - 2; // baby center
+  powerups = powerups.filter(p => {
+    p.x -= POWERUP_SCROLL * dt;
+    const pw = p.type === 'bottle' ? BOTTLE_W : DIAPER_W;
+    const ph = p.type === 'bottle' ? BOTTLE_H : DIAPER_H;
+    const cx = p.x + pw / 2, cy = p.y + ph / 2;
+    if (Math.abs(cx - bx) < pw / 2 + 3 && Math.abs(cy - by) < ph / 2 + 3) {
+      needs[p.type === 'bottle' ? 'feed' : 'diaper'] = 100;
+      return false;
+    }
+    return p.x > -pw - 4;
+  });
 }
 
 // ─── INPUT ─────────────────────────────────────────────────────
@@ -232,6 +273,7 @@ function renderGame() {
     }
   }
 
+  for (const p of powerups) renderPowerup(p);
   renderBaby(bi);
 
   // Timer — top left
@@ -263,6 +305,27 @@ function renderBaby(bi) {
   dot(fg, bx + 4, by - 1, 1, 2); // right arm
 
   if (spin) ctx.restore();
+}
+
+function renderPowerup(p) {
+  const x = Math.round(p.x), y = Math.round(p.y);
+  if (p.type === 'bottle') {
+    // drawn on C0 (light) EAT band — use dark colors for contrast
+    dot(C3, x+2, y,    2, 1); // nipple
+    dot(C3, x+1, y+1,  4, 1); // collar
+    dot(C2, x,   y+2,  6, 9); // body
+    dot(C1, x+1, y+3,  4, 7); // liquid
+    dot(C0, x+2, y+4,  2, 5); // liquid highlight
+    dot(C2, x+1, y+6,  4, 1); // cap line
+  } else {
+    // drawn on C2 (dark) POOP band — use light colors for contrast
+    dot(C0, x+1, y,    2, 3); // left tab
+    dot(C0, x+5, y,    2, 3); // right tab
+    dot(C0, x,   y+2,  8, 6); // main pad
+    dot(C1, x+1, y+3,  6, 4); // inside
+    dot(C3, x+2, y+1,  1, 1); // left snap
+    dot(C3, x+5, y+1,  1, 1); // right snap
+  }
 }
 
 // ─── SCREENS ───────────────────────────────────────────────────
