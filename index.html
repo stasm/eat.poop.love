@@ -139,10 +139,8 @@ function updateParent(dt) {
     // Refill the corresponding need while tool is shown; sleep is handled by the sleeping state.
     // Fill rate drops as the need is satisfied: full baby barely sips, empty one gulps.
     const need = TOOL_NEEDS[parent.tool];
-    if (need !== 'sleep') {
-      const fillRate = 35 * Math.pow(1 - needs[need] / 100, 0.75);
-      needs[need] = Math.min(100, needs[need] + fillRate * dt);
-    }
+    const fillRate = 35 * Math.pow(1 - needs[need] / 110, 0.75);
+    needs[need] = Math.min(100, needs[need] + fillRate * dt);
 
     if (playerIsSilent()) {
       // Silence: baby is content, learn this tool worked, but put it away after a while
@@ -275,19 +273,6 @@ function loop(ts) {
       state = 'GAMEOVER'; screenEnteredAt = Date.now();
     }
 
-    // Fall asleep: hug shown, baby silent, not hungry/dirty; probability rises sharply as LOVE drains
-    if (!sleeping && parent.state === 'SHOWING' && parent.tool === 'hug' && playerIsSilent() &&
-        needs.hunger >= 50 && needs.clean >= 50) {
-      const sleepRate = 10 * Math.pow(1 - needs.sleep / 100, 2.5);
-      if (Math.random() < sleepRate * dt) {
-        sleeping = true;
-        parent.memory = 'hug';
-        parent.weights.hug = Math.min(4, parent.weights.hug + 0.5);
-        parent.state = 'IDLE';
-        parent.tool  = null;
-      }
-    }
-
     // Wake up if player taps
     if (sleeping && !playerIsSilent()) {
       sleeping = false;
@@ -328,6 +313,16 @@ function loop(ts) {
     }
 
     updateParent(dt);
+
+    // Fall asleep: hug shown, baby silent, not hungry/dirty, love full
+    if (!sleeping && parent.state === 'SHOWING' && parent.tool === 'hug' && playerIsSilent() &&
+        needs.hunger >= 50 && needs.clean >= 50 && needs.sleep >= 100) {
+      sleeping = true;
+      parent.memory = 'hug';
+      parent.weights.hug = Math.min(4, parent.weights.hug + 0.5);
+      parent.state = 'IDLE';
+      parent.tool  = null;
+    }
   }
 
   render();
