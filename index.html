@@ -451,6 +451,7 @@ function onTap() {
 
 document.body.addEventListener('mousedown', onTap);
 document.body.addEventListener('touchstart', e => { e.preventDefault(); onTap(); }, { passive: false });
+document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); onTap(); } });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { audioCtx && audioCtx.suspend(); }
