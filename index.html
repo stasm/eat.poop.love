@@ -30,6 +30,70 @@
 <body>
 <canvas id="c"></canvas>
 <script>
+// ─── AUDIO ─────────────────────────────────────────────────────
+let audioCtx = null;
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new AudioContext();
+}
+
+function playCry() {
+  if (!audioCtx) return;
+
+  const t   = audioCtx.currentTime;
+  const dur = 0.35 + Math.random() * 0.3;
+  const baseFreq = (460 + Math.random() * 100) * (1 + (cry / 100) * 0.45);
+
+  // Two slightly detuned sawtooth oscillators for a thicker tone
+  const osc1 = audioCtx.createOscillator();
+  const osc2 = audioCtx.createOscillator();
+  osc1.type = osc2.type = 'sawtooth';
+  osc2.detune.value = 8;
+
+  // Pitch glide: start low, rise fast, then hold with vibrato
+  [osc1, osc2].forEach(o => {
+    o.frequency.setValueAtTime(baseFreq * 0.72, t);
+    o.frequency.linearRampToValueAtTime(baseFreq, t + 0.11);
+  });
+
+  // Vibrato LFO
+  const lfo     = audioCtx.createOscillator();
+  const lfoGain = audioCtx.createGain();
+  lfo.frequency.value = 6;
+  lfoGain.gain.value  = 11;
+  lfo.connect(lfoGain);
+  lfoGain.connect(osc1.frequency);
+  lfoGain.connect(osc2.frequency);
+
+  // Mix
+  const mix = audioCtx.createGain();
+  mix.gain.value = 0.5;
+  osc1.connect(mix);
+  osc2.connect(mix);
+
+  // Bandpass swept upward for the "wah" formant
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = 1.2;
+  filter.frequency.setValueAtTime(750, t);
+  filter.frequency.linearRampToValueAtTime(1500, t + 0.14);
+  filter.frequency.linearRampToValueAtTime(1100, t + dur * 0.65);
+
+  // Amplitude envelope
+  const env = audioCtx.createGain();
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(0.38, t + 0.04);
+  env.gain.setValueAtTime(0.38, t + dur - 0.09);
+  env.gain.linearRampToValueAtTime(0, t + dur);
+
+  mix.connect(filter);
+  filter.connect(env);
+  env.connect(audioCtx.destination);
+
+  lfo.start(t);  osc1.start(t);  osc2.start(t);
+  lfo.stop(t + dur); osc1.stop(t + dur); osc2.stop(t + dur);
+}
+
 // ─── PALETTE ───────────────────────────────────────────────────
 const COLOR_BRIGHTEST = '#9bbc0f'; // lightest
 const COLOR_BRIGHT = '#8bac0f'; // light
@@ -228,6 +292,7 @@ function playerIsSilent() {
 }
 
 function onTap() {
+  initAudio();
   if (state === 'TITLE') { startGame(); return; }
   if (state === 'GAMEOVER' || state === 'WIN') {
     const elapsed = Date.now() - screenEnteredAt;
@@ -241,6 +306,7 @@ function onTap() {
   cry         = Math.min(100, cry + gain);
   const shakeCap = 3 + (cry / 100) * 12; // more cry = wilder shake ceiling
   shake       = Math.min(shake + 2.5, shakeCap);
+  playCry();
   lastTapTime = time;
 }
 
