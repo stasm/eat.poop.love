@@ -632,12 +632,13 @@ function renderHUDBubble() {
 }
 
 function renderTool(tool) {
+  const s = 1.5;
   const spec = {
-    bottle: { key: 'Bottle', w: 24, h: 42, label: 'BOTTLE' },
-    diaper: { key: 'Diaper', w: 40, h: 30, label: 'DIAPER' },
-    hug:    { key: 'Hug',    w: 40, h: 40, label: 'HUG'    },
+    bottle: { key: 'Bottle', w: 24 * s, h: 42 * s },
+    diaper: { key: 'Diaper', w: 40 * s, h: 30 * s },
+    hug:    { key: 'Hug',    w: 40 * s, h: 40 * s },
   }[tool];
-  const { key, w, h, label } = spec;
+  const { key, w, h } = spec;
   const cx = W / 2, cy = H / 2;
   const rock = Math.sin(time * 5) * 0.1;
 
@@ -646,7 +647,6 @@ function renderTool(tool) {
   ctx.rotate(rock);
   if (sprites[key]) ctx.drawImage(sprites[key], -w / 2, -h / 2, w, h);
   ctx.restore();
-  text(label, cx, cy + h / 2 + 8, COLOR_DARKEST, 'center', 5);
 }
 
 // ── HUD ──
