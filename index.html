@@ -422,7 +422,7 @@ let sleeping = false; // baby is asleep: lids closed, sleep refilling, parent hi
 // ─── INPUT ─────────────────────────────────────────────────────
 const SILENCE_AFTER = 0.6; // seconds without a tap = intentional silence
 const SCREEN_LOCK_MS = 2500; // ms before win/lose screens can be dismissed
-const FLAPPY_OFFER_MS = 10000; // ms before win/lose screens offer flappy
+const FLAPPY_OFFER_MS = 25000; // ms before win/lose screens offer flappy
 let lastTapTime = -999;
 
 function playerIsSilent() {
@@ -436,7 +436,7 @@ function onTap() {
   if (state === 'GAMEOVER' || state === 'WIN') {
     const elapsed = Date.now() - screenEnteredAt;
     if (elapsed >= SCREEN_LOCK_MS) {
-      if (elapsed >= FLAPPY_OFFER_MS) { window.open('flappy.html', '_blank'); state = 'TITLE'; }
+      if (elapsed >= FLAPPY_OFFER_MS) { window.location.href = 'flappy.html'; return; }
       else { state = 'TITLE'; }
     }
     return;
