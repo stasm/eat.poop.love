@@ -83,7 +83,7 @@ let state = 'TITLE';
 let screenEnteredAt = 0;
 let needs, baby, scroll, time, contentTimer;
 
-const SLEEP_THRESHOLD = 60;  // all needs must stay above this
+const SLEEP_THRESHOLD = 70;  // all needs must stay above this
 const SLEEP_DURATION  = 10;  // seconds of sustained contentment to win
 
 function startGame() {
@@ -146,9 +146,9 @@ function loop(ts) {
         if (k === 'hug') {
           // love fills proportionally to how well eat+poop are met
           const otherAvg = (needs.feed + needs.diaper) / 200;
-          fillRate = 50 * otherAvg * Math.pow(Math.max(0, 1 - needs[k] / 100), 0.75);
+          fillRate = 50 * otherAvg * Math.pow(Math.max(0, 1 - needs[k] / 100), 0.5);
         } else {
-          fillRate = 55 * Math.pow(Math.max(0, 1 - needs[k] / 100), 0.75);
+          fillRate = 55 * Math.pow(Math.max(0, 1 - needs[k] / 100), 0.5);
         }
         needs[k] = Math.min(100, needs[k] + fillRate * dt);
       }
@@ -238,7 +238,7 @@ function renderGame() {
   const barW = Math.round(W * contentTimer / SLEEP_DURATION);
   dot(C3, 0, 0, W, 9);
   if (barW > 0) dot(C0, 0, 0, barW, 9);
-  text('keep all needs above 60 for 10s', W / 2, 5, C1, 'center', 4);
+  text('keep all needs above 70 for 10s', W / 2, 5, C1, 'center', 4);
 }
 
 function renderBaby(bi) {
