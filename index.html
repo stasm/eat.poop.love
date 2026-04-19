@@ -316,7 +316,7 @@ function loop(ts) {
 
     // Fall asleep: hug shown, baby silent, not hungry/dirty, love full
     if (!sleeping && parent.state === 'SHOWING' && parent.tool === 'hug' && playerIsSilent() &&
-        needs.hunger >= 50 && needs.clean >= 50 && needs.sleep >= 100) {
+        needs.sleep >= 100) {
       sleeping = true;
       parent.memory = 'hug';
       parent.weights.hug = Math.min(4, parent.weights.hug + 0.5);
@@ -515,10 +515,7 @@ function renderHUD() {
   for (const b of bars) {
     const val = needs[b.key];
     const critical = val < 25;
-    const sleepWarning = b.key !== 'sleep' && val < 50 && !sleeping &&
-                         parent.state === 'SHOWING' && parent.tool === 'hug';
-    const flash = (critical     && Math.floor(time * 4) % 2 === 0) ||
-                  (sleepWarning && Math.floor(time * 2) % 2 === 0);
+    const flash = critical && Math.floor(time * 4) % 2 === 0;
 
     text(NEED_LABELS[b.key], barX, b.y - 3, flash ? COLOR_BRIGHTEST : COLOR_DARK);
     dot(COLOR_DARKEST, barX,     b.y,     barW,     barH);
@@ -607,7 +604,7 @@ function renderGameOver() {
   text('...with your siblings', W / 2, 78, COLOR_DARK, 'center');
 
   if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
-    text('tap to try again', W / 2, H / 2 + 28, COLOR_BRIGHTEST, 'center');
+    text('— tap to try again —', W / 2, H / 2 + 28, COLOR_BRIGHTEST, 'center');
   }
 }
 
@@ -627,7 +624,7 @@ function renderWin() {
   text('and that\'s just the first year.', W / 2, 78, COLOR_DARK, 'center');
 
   if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
-    text('tap to play again', W / 2, H / 2 + 28, COLOR_BRIGHTEST, 'center');
+    text('— tap to play again —', W / 2, H / 2 + 28, COLOR_BRIGHTEST, 'center');
   }
 }
 
