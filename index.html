@@ -94,6 +94,135 @@ function playCry() {
   lfo.stop(t + dur); osc1.stop(t + dur); osc2.stop(t + dur);
 }
 
+// ─── MUSIC ─────────────────────────────────────────────────────
+let musicTimer = null;
+
+function startMusic() {
+  if (!audioCtx || musicTimer) return;
+
+  const BPM  = 148;
+  const BEAT = 60 / BPM;
+  const STEP = BEAT / 4; // 16th note
+
+  // C major pentatonic, two octaves
+  const MEL = [261.63, 293.66, 329.63, 392.00, 440.00,
+               523.25, 587.33, 659.25, 783.99, 880.00];
+  // Bass roots: C2 G2 A2 E2
+  const BASS = [130.81, 196.00, 220.00, 164.81];
+
+  function genMelody() {
+    const out = [];
+    for (let i = 0; i < 16; i++) {
+      if (i % 4 === 0 || Math.random() < 0.55) {
+        const raw = Math.random() + Math.random(); // 0-2, peaked at 1
+        const idx = Math.min(MEL.length - 1, Math.floor(raw * MEL.length / 2));
+        out.push(MEL[idx]);
+      } else {
+        out.push(null);
+      }
+    }
+    return out;
+  }
+
+  function genBass() {
+    return BASS.map((f, i) => (i === 0 || Math.random() < 0.75) ? f : null);
+  }
+
+  function note(freq, type, vol, t, dur) {
+    const osc = audioCtx.createOscillator();
+    const env = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(vol, t + 0.008);
+    env.gain.setValueAtTime(vol, t + dur * 0.65);
+    env.gain.linearRampToValueAtTime(0, t + dur);
+    osc.connect(env);
+    env.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.01);
+  }
+
+  function kick(t) {
+    const osc = audioCtx.createOscillator();
+    const env = audioCtx.createGain();
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(38, t + 0.09);
+    env.gain.setValueAtTime(0.55, t);
+    env.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    osc.connect(env);
+    env.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.22);
+  }
+
+  function hihat(t, open) {
+    const len = open ? 0.07 : 0.025;
+    const buf = audioCtx.createBuffer(1, Math.ceil(audioCtx.sampleRate * len), audioCtx.sampleRate);
+    const d   = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const hp  = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 8000;
+    const env = audioCtx.createGain();
+    env.gain.setValueAtTime(open ? 0.12 : 0.08, t);
+    env.gain.exponentialRampToValueAtTime(0.001, t + len);
+    src.connect(hp);
+    hp.connect(env);
+    env.connect(audioCtx.destination);
+    src.start(t);
+    src.stop(t + len);
+  }
+
+  let melody  = genMelody();
+  let bass    = genBass();
+  let step    = 0;
+  let phrase  = 0;
+  let ahead   = audioCtx.currentTime + 0.05;
+
+  function schedule() {
+    while (ahead < audioCtx.currentTime + 0.25) {
+      const beat = Math.floor(step / 4);
+
+      // Melody
+      const mf = melody[step];
+      if (mf) note(mf, 'square', 0.10, ahead, STEP * 0.75);
+
+      // Bass: one note per beat
+      if (step % 4 === 0) {
+        const bf = bass[beat];
+        if (bf) note(bf, 'triangle', 0.22, ahead, BEAT * 0.6);
+      }
+
+      // Kick on beats 1 and 3 (steps 0, 8)
+      if (step === 0 || step === 8) kick(ahead);
+
+      // Hihat: every step; open on the "and" of 2 and 4
+      hihat(ahead, step === 6 || step === 14);
+
+      ahead += STEP;
+      step++;
+
+      if (step >= 16) {
+        step = 0;
+        phrase++;
+        // Re-generate every 4 phrases (~11 sec) for variety
+        if (phrase % 4 === 0) { melody = genMelody(); bass = genBass(); }
+      }
+    }
+  }
+
+  schedule();
+  musicTimer = setInterval(schedule, 60);
+}
+
+function stopMusic() {
+  clearInterval(musicTimer);
+  musicTimer = null;
+}
+
 // ─── PALETTE ───────────────────────────────────────────────────
 const COLOR_BRIGHTEST = '#9bbc0f'; // lightest
 const COLOR_BRIGHT = '#8bac0f'; // light
@@ -293,6 +422,7 @@ function playerIsSilent() {
 
 function onTap() {
   initAudio();
+  startMusic();
   if (state === 'TITLE') { startGame(); return; }
   if (state === 'GAMEOVER' || state === 'WIN') {
     const elapsed = Date.now() - screenEnteredAt;
