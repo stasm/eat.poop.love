@@ -256,7 +256,7 @@ function loop(ts) {
     } else {
       let targetEye = 1.0;
       if (parent.state === 'SHOWING') {
-        if (parent.tool === 'food')   targetEye = 0.55;
+        if (parent.tool === 'bottle') targetEye = 0.75;
         if (parent.tool === 'diaper') targetEye = 1.2;
       }
       eyeOpen += (targetEye - eyeOpen) * dt * 1.5;
