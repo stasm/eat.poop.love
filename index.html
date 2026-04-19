@@ -56,6 +56,7 @@ let napTime = 0; // accumulated seconds asleep (goal: 60)
 
 // ─── NEEDS ─────────────────────────────────────────────────────
 const NEED_KEYS   = ['hunger', 'clean', 'sleep'];
+const SLEEP_THRESHOLD = 90; // love need must be above this to fall asleep
 const NEED_LABELS = { hunger: 'EAT', clean: 'POOP', sleep: 'LOVE' };
 const NEED_RATES  = { hunger: 2.8, clean: 1.6, sleep: 0.9 }; // per second drain
 let needs = { hunger: 50, clean: 50, sleep: 50 };
@@ -314,9 +315,9 @@ function loop(ts) {
 
     updateParent(dt);
 
-    // Fall asleep: hug shown, baby silent, not hungry/dirty, love full
+    // Fall asleep: hug shown, baby silent, all needs above 90
     if (!sleeping && parent.state === 'SHOWING' && parent.tool === 'hug' && playerIsSilent() &&
-        needs.sleep >= 100) {
+        needs.sleep >= SLEEP_THRESHOLD) {
       sleeping = true;
       parent.memory = 'hug';
       parent.weights.hug = Math.min(4, parent.weights.hug + 0.5);
@@ -522,6 +523,11 @@ function renderHUD() {
     dot(COLOR_BRIGHTEST, barX + 1, b.y + 1, barW - 2, barH - 2);
     const fw = Math.floor((val / 100) * (barW - 2));
     if (fw > 0) dot(COLOR_DARK, barX + 1, b.y + 1, fw, barH - 2);
+    if (b.key === 'sleep') {
+      const notchX = barX + 1 + Math.floor((SLEEP_THRESHOLD / 100) * (barW - 2));
+      dot(COLOR_DARKEST, notchX, b.y - 1, 1, barH + 2);
+      text('zzz', notchX, b.y + barH + 5, COLOR_DARK, 'center', 4);
+    }
   }
 
   // ZZZ at center when sleeping — superscript staircase
