@@ -424,29 +424,24 @@ function renderParent() {
   // ── Tool ──
   if (parent.tool) renderTool(parent.tool);
 
-  // ── Speech bubble ──
-  if (parent.bubbleText &&
-      (parent.state === 'THINKING' || parent.state === 'SHOWING' ||
-       parent.state === 'ENTERING' || parent.state === 'LEAVING')) {
-    renderBubble(parent.bubbleText, 38, 26);
-  }
-
   ctx.restore();
 }
 
-function renderBubble(str, bx, by) {
-  ctx.font = '5px monospace';
-  const tw = Math.ceil(ctx.measureText(str).width);
-  const pad = 3;
-  const bw = tw + pad * 2;
-  const bh = 12;
+function renderHUDBubble() {
+  const active = parent.bubbleText &&
+    parent.state !== 'IDLE' && parent.state !== 'DEPARTING' && !sleeping;
+  if (!active) return;
+
+  const bx = 4, by = 3, bw = W - 8, bh = 20;
   // Box
-  dot(COLOR_DARKEST,   bx,         by,         bw + 2, bh);
-  dot(COLOR_BRIGHTEST, bx + 1,     by + 1,     bw,     bh - 2);
-  // Tail pointing right toward parent head
-  dot(COLOR_DARKEST,   bx + bw + 2, by + 3,    2,      2);
-  dot(COLOR_DARKEST,   bx + bw + 4, by + 4,    1,      1);
-  text(str, bx + 1 + pad, by + bh - 3, COLOR_DARKEST);
+  dot(COLOR_DARKEST,   bx,     by,     bw,     bh);
+  dot(COLOR_BRIGHTEST, bx + 1, by + 1, bw - 2, bh - 2);
+  // Tail pointing down-right toward parent head area
+  dot(COLOR_DARKEST, 108, by + bh,     4, 3);
+  dot(COLOR_DARKEST, 110, by + bh + 3, 2, 2);
+  dot(COLOR_DARKEST, 111, by + bh + 5, 1, 1);
+  // Text centered vertically
+  text(parent.bubbleText, bx + bw / 2, by + 14, COLOR_DARKEST, 'center', 8);
 }
 
 function renderTool(tool) {
@@ -502,13 +497,15 @@ function renderTool(tool) {
 
 // ── HUD ──
 function renderHUD() {
-  // Nap progress bar at top
-  const napBw = W - 12, napBh = 10;
-  dot(COLOR_DARKEST, 6, 2,     napBw,     napBh + 2);
-  dot(COLOR_BRIGHTEST, 7, 3,     napBw - 2, napBh);
+  renderHUDBubble();
+
+  // Nap progress bar at bottom
+  const napBw = W - 12, napBh = 10, napBy = H - 13;
+  dot(COLOR_DARKEST,   6,     napBy,     napBw,     napBh + 2);
+  dot(COLOR_BRIGHTEST, 7,     napBy + 1, napBw - 2, napBh);
   const nfw = Math.floor((napTime / 60) * (napBw - 2));
-  if (nfw > 0) dot(COLOR_DARK, 7, 3, nfw, napBh);
-  text('try to get a full minute of sleep!', W / 2, 10, COLOR_DARKEST, 'center', 4);
+  if (nfw > 0) dot(COLOR_DARK, 7, napBy + 1, nfw, napBh);
+  text('try to get a full minute of sleep!', W / 2, napBy + 8, COLOR_DARKEST, 'center', 4);
 
   // Need bars stacked vertically on the left, centered on screen
   const barW = 30, barH = 6, barX = 4;
