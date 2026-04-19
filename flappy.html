@@ -39,7 +39,7 @@ const C2 = '#306230';
 const C3 = '#0f380f'; // darkest
 
 // ─── CANVAS ────────────────────────────────────────────────────
-const SCALE = 4;
+const SCALE = 8;
 const W = 160, H = 144;
 const canvas = document.getElementById('c');
 canvas.width  = W * SCALE;
@@ -225,8 +225,8 @@ function onTap() {
   baby.vy = FLAP_V;
 }
 
-canvas.addEventListener('mousedown', onTap);
-canvas.addEventListener('touchstart', e => { e.preventDefault(); onTap(); }, { passive: false });
+document.body.addEventListener('mousedown', onTap);
+document.body.addEventListener('touchstart', e => { e.preventDefault(); onTap(); }, { passive: false });
 
 // ─── RENDER ────────────────────────────────────────────────────
 function render() {
