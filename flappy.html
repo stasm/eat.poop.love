@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flappy Baby</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0f380f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  canvas {
+    cursor: pointer;
+    width: min(100vw, calc(100dvh * 160 / 144));
+    height: min(100dvh, calc(100vw * 144 / 160));
+    display: block;
+    image-rendering: pixelated;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+
+// ─── PALETTE ───────────────────────────────────────────────────
+const C0 = '#9bbc0f'; // lightest
+const C1 = '#8bac0f';
+const C2 = '#306230';
+const C3 = '#0f380f'; // darkest
+
+// ─── CANVAS ────────────────────────────────────────────────────
+const SCALE = 4;
+const W = 160, H = 144;
+const canvas = document.getElementById('c');
+canvas.width  = W * SCALE;
+canvas.height = H * SCALE;
+const ctx = canvas.getContext('2d');
+ctx.scale(SCALE, SCALE);
+
+// ─── HELPERS ───────────────────────────────────────────────────
+function fill(color)                 { ctx.fillStyle = color; }
+function rect(x, y, w, h)           { ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+function dot(color, x, y, w=1, h=1) { fill(color); rect(x, y, w, h); }
+function text(str, x, y, color=C3, align='left', size=5) {
+  ctx.fillStyle    = color;
+  ctx.font         = `${size}px monospace`;
+  ctx.textAlign    = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(str, x, y);
+}
+function formatTime(s) {
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+// ─── BAND CONFIG ───────────────────────────────────────────────
+// Three bands tile the full screen height proportional to need level.
+// Neglecting a need shrinks its band, making it harder to target.
+const BANDS = [
+  { key: 'feed',   label: 'EAT',  bg: C0, fg: C3, stripe: C1, drain: 9.0 },
+  { key: 'hug',    label: 'LOVE', bg: C1, fg: C3, stripe: C2, drain: 3.0 },
+  { key: 'diaper', label: 'POOP', bg: C2, fg: C0, stripe: C1, drain: 5.5 },
+];
+
+// ─── PHYSICS ───────────────────────────────────────────────────
+const GRAV_BASE  = 180;   // px/s²
+const GRAV_EXTRA = 100;   // extra gravity when all needs are low
+const FLAP_V     = -100;  // px/s upward impulse on tap
+const MAX_FALL   = 200;   // px/s terminal velocity
+const BABY_X     = 38;    // fixed horizontal position
+
+// ─── GAME STATE ────────────────────────────────────────────────
+let state = 'TITLE';
+let screenEnteredAt = 0;
+let needs, baby, scroll, time;
+
+function startGame() {
+  state  = 'PLAYING';
+  time   = 0;
+  scroll = 0;
+  needs  = { feed: 80, diaper: 90, hug: 100 };
+  baby   = { y: H / 2, vy: 0 };
+}
+
+// ─── BAND GEOMETRY ─────────────────────────────────────────────
+// Bands stack contiguously. Border zones at top and bottom absorb the
+// remaining height: border_h = H * (300 - sum) / 600 each side.
+// All needs full → borders vanish, bands fill screen.
+// All needs low  → borders grow, bands shrink toward center.
+function bandBounds() {
+  const sum     = needs.feed + needs.hug + needs.diaper;
+  const borderH = H * (300 - sum) / 600;
+  const feedH   = H * needs.feed / 300;
+  const hugH    = H * needs.hug  / 300;
+  const diaperH = H * needs.diaper / 300;
+  return [
+    { y: borderH,                h: feedH   },
+    { y: borderH + feedH,        h: hugH    },
+    { y: borderH + feedH + hugH, h: diaperH },
+  ];
+}
+
+function activeBand(bounds) {
+  for (let i = 0; i < bounds.length; i++) {
+    if (baby.y >= bounds[i].y && baby.y < bounds[i].y + bounds[i].h) return i;
+  }
+  return -1; // in a border zone — no filling
+}
+
+function gravity() {
+  const avg = (needs.feed + needs.diaper + needs.hug) / 300; // 0–1
+  return GRAV_BASE + GRAV_EXTRA * (1 - avg);
+}
+
+// ─── MAIN LOOP ─────────────────────────────────────────────────
+let lastTs = 0;
+function loop(ts) {
+  const dt = Math.min((ts - lastTs) / 1000, 0.1);
+  lastTs = ts;
+
+  if (state === 'PLAYING') {
+    time   += dt;
+    scroll  = (scroll + 28 * dt) % 20;
+
+    const bounds = bandBounds();
+    const bi     = activeBand(bounds);
+
+    for (let i = 0; i < 3; i++) {
+      const k = BANDS[i].key;
+      needs[k] = Math.max(0, needs[k] - BANDS[i].drain * dt);
+      if (i === bi) {
+        let fillRate;
+        if (k === 'hug') {
+          // love fills proportionally to how well eat+poop are met
+          const otherAvg = (needs.feed + needs.diaper) / 200;
+          fillRate = 50 * otherAvg * Math.pow(Math.max(0, 1 - needs[k] / 100), 0.75);
+        } else {
+          fillRate = 55 * Math.pow(Math.max(0, 1 - needs[k] / 100), 0.75);
+        }
+        needs[k] = Math.min(100, needs[k] + fillRate * dt);
+      }
+      if (needs[k] <= 0) { state = 'GAMEOVER'; screenEnteredAt = Date.now(); }
+    }
+
+    baby.vy = Math.min(baby.vy + gravity() * dt, MAX_FALL);
+    baby.y  = Math.max(6, Math.min(H - 6, baby.y + baby.vy * dt));
+    if (baby.y <= 6 || baby.y >= H - 6) baby.vy = 0;
+  }
+
+  render();
+  requestAnimationFrame(loop);
+}
+
+// ─── INPUT ─────────────────────────────────────────────────────
+function onTap() {
+  if (state === 'TITLE')    { startGame(); return; }
+  if (state === 'GAMEOVER') {
+    if (Date.now() - screenEnteredAt >= 1500) state = 'TITLE';
+    return;
+  }
+  baby.vy = FLAP_V;
+}
+
+canvas.addEventListener('mousedown', onTap);
+canvas.addEventListener('touchstart', e => { e.preventDefault(); onTap(); }, { passive: false });
+
+// ─── RENDER ────────────────────────────────────────────────────
+function render() {
+  if (state === 'TITLE')    { renderTitle();    return; }
+  if (state === 'GAMEOVER') { renderGameOver(); return; }
+  renderGame();
+}
+
+function renderGame() {
+  const bounds = bandBounds();
+  const bi = activeBand(bounds);
+
+  // Background / gap color
+  dot(C3, 0, 0, W, H);
+
+  for (let i = 0; i < 3; i++) {
+    const b  = bounds[i];
+    const bd = BANDS[i];
+    const critical = needs[bd.key] < 20;
+    const flash    = critical && Math.floor(time * 4) % 2 === 0;
+    const bg       = flash ? C2 : bd.bg;
+
+    // Band body
+    dot(bg, 0, b.y, W, b.h);
+
+    // Scrolling stripes — movement feel
+    if (!flash && b.h > 5) {
+      fill(bd.stripe);
+      for (let x = -scroll; x < W; x += 20) {
+        for (let y = b.y + 3; y < b.y + b.h - 2; y += 7) {
+          rect(x, y, 4, 1);
+        }
+      }
+    }
+
+    // Label (hidden when band is too thin)
+    if (b.h >= 10) {
+      text(bd.label, 5, b.y + b.h / 2, flash ? C0 : bd.fg);
+    }
+
+    // Need value (right side)
+    if (b.h >= 8) {
+      text(Math.round(needs[bd.key]) + '', W - 3, b.y + b.h / 2,
+           flash ? C0 : bd.fg, 'right', 4);
+    }
+  }
+
+  renderBaby(bi);
+}
+
+function renderBaby(bi) {
+  const bx = BABY_X;
+  const by = Math.round(baby.y);
+  const fg = bi >= 0 ? BANDS[bi].fg : C0; // C0 in gaps for contrast on C3 background
+  const bg = bi >= 0 ? BANDS[bi].bg : C3;
+
+  dot(fg, bx - 3, by - 7, 7, 5); // head
+  dot(fg, bx - 2, by - 2, 6, 5); // body / swaddle
+  dot(bg, bx - 2, by - 6, 1, 1); // left eye
+  dot(bg, bx + 1, by - 6, 1, 1); // right eye
+  dot(fg, bx - 4, by - 1, 1, 2); // left arm
+  dot(fg, bx + 4, by - 1, 1, 2); // right arm
+}
+
+// ─── SCREENS ───────────────────────────────────────────────────
+function renderTitle() {
+  fill(C3); rect(0, 0, W, H);
+  text('Eat. Poop. Love.', W/2, 42, C0, 'center', 8);
+  text('stay in the right band.', W/2, 65, C1, 'center');
+  text('tap to flap.', W/2, 80, C2, 'center');
+  if (Math.floor(Date.now() / 550) % 2 === 0) {
+    text('— tap to begin —', W/2, 108, C0, 'center');
+  }
+}
+
+function renderGameOver() {
+  fill(C3); rect(0, 0, W, H);
+  text('shh...', W/2, H/2 - 12, C0, 'center', 8);
+  text(formatTime(Math.floor(time)) + ' survived', W/2, H/2 + 6, C2, 'center');
+  if (Date.now() - screenEnteredAt >= 1500 && Math.floor(Date.now() / 600) % 2 === 0) {
+    text('tap to try again', W/2, H/2 + 22, C1, 'center');
+  }
+}
+
+// ─── GO ────────────────────────────────────────────────────────
+requestAnimationFrame(ts => { lastTs = ts; requestAnimationFrame(loop); });
+</script>
+</body>
+</html>
