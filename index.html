@@ -596,7 +596,7 @@ function renderTitle() {
 
   text('you are a newborn.', W / 2, 66, COLOR_BRIGHT, 'center');
   text('you communicate by crying.', W / 2, 76, COLOR_BRIGHT, 'center');
-  text('...or by not crying.', W / 2, 86, COLOR_DARK, 'center');
+  text('...or, by not crying.', W / 2, 86, COLOR_DARK, 'center');
 
   if (Math.floor(Date.now() / 550) % 2 === 0) {
     text('— tap to begin —', W / 2, 108, COLOR_BRIGHTEST, 'center');
@@ -607,10 +607,12 @@ function renderTitle() {
 function renderGameOver() {
   fill(COLOR_DARKEST); rect(-MARGIN, 0, CANVAS_WIDTH, H);
 
-  text('shh...', W / 2, H / 2 - 8, COLOR_BRIGHTEST, 'center', 8);
+  text('oops.', W / 2, 46, COLOR_BRIGHTEST, 'center', 8);
+  text('they\'ll do better next time', W / 2, 66, COLOR_BRIGHT, 'center');
+  text('...with your siblings', W / 2, 78, COLOR_DARK, 'center');
 
   if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
-    text('tap to try again', W / 2, H / 2 + 10, COLOR_DARK, 'center');
+    text('tap to try again', W / 2, H / 2 + 28, COLOR_BRIGHTEST, 'center');
   }
 }
 
@@ -625,12 +627,12 @@ function renderWin() {
   eyePath(W / 2, W / 2 + MARGIN, 7);
   ctx.fill('evenodd');
 
-  text('1 whole minute.', W / 2, 46, COLOR_BRIGHTEST, 'center', 8);
-  text('they\'re asleep.', W / 2, 66, COLOR_BRIGHT, 'center');
-  text('you did it.', W / 2, 78, COLOR_DARK, 'center');
+  text('one minute of sleep.', W / 2, 46, COLOR_BRIGHTEST, 'center', 8);
+  text('262,000 to go.', W / 2, 66, COLOR_BRIGHT, 'center');
+  text('and that\'s just the first year.', W / 2, 78, COLOR_DARK, 'center');
 
   if (Date.now() - screenEnteredAt >= SCREEN_LOCK_MS && Math.floor(Date.now() / 600) % 2 === 0) {
-    text('tap to play again', W / 2, H / 2 + 28, COLOR_BRIGHT, 'center');
+    text('tap to play again', W / 2, H / 2 + 28, COLOR_BRIGHTEST, 'center');
   }
 }
 
