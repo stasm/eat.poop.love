@@ -19,11 +19,11 @@
     touch-action: none;
   }
   canvas {
-    cursor: pointer;
-    /* Fill width in portrait, fill height in landscape, always keep aspect ratio */
-    width: min(100vw, calc(100dvh * 160 / 144));
-    height: min(100dvh, calc(100vw * 144 / 160));
     display: block;
+    /* Height fits the safe 160×144 game area; width is 3/2 of that (240×144 canvas).
+       On narrow viewports the canvas overflows both sides equally and is clipped by body. */
+    height: min(100dvh, calc(100vw * 144 / 160));
+    width: min(calc(100dvh * 5 / 3), calc(100vw * 3 / 2));
   }
 </style>
 </head>
@@ -39,11 +39,14 @@ const C3 = '#0f380f'; // darkest
 // ─── CANVAS SETUP ──────────────────────────────────────────────
 const SCALE = 4;
 const W = 160, H = 144;
+const MARGIN = 40; // extra pixels on each side for eye corners
+const CW = W + 2 * MARGIN; // canvas width = 240
 const canvas = document.getElementById('c');
-canvas.width  = W * SCALE;
+canvas.width  = CW * SCALE;
 canvas.height = H * SCALE;
 const ctx = canvas.getContext('2d');
 ctx.scale(SCALE, SCALE);
+ctx.translate(MARGIN, 0); // center game content in wider canvas
 
 // ─── GAME STATE ────────────────────────────────────────────────
 let state = 'TITLE'; // TITLE | PLAYING | GAMEOVER | WIN
@@ -313,7 +316,7 @@ function render() {
   ctx.translate(sx, sy);
 
   // BG
-  fill(C0); rect(0, 0, W, H);
+  fill(C0); rect(-MARGIN, 0, CW, H);
 
   if (!sleeping) renderParent();
 
@@ -488,28 +491,28 @@ function renderEyelids() {
 
   ctx.fillStyle = C3;
   ctx.beginPath();
-  ctx.rect(0, 0, W, H);
-  if (eyeH > 0) eyePath(W / 2, 120, eyeH);
+  ctx.rect(-MARGIN, 0, CW, H);
+  if (eyeH > 0) eyePath(W / 2, W / 2 + MARGIN, eyeH);
   ctx.fill('evenodd');
 
   if (eyeH > 1) {
     ctx.strokeStyle = C2;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    eyePath(W / 2, 120, eyeH);
+    eyePath(W / 2, W / 2 + MARGIN, eyeH);
     ctx.stroke();
   }
 }
 
 // ─── TITLE SCREEN ──────────────────────────────────────────────
 function renderTitle() {
-  fill(C3); rect(0, 0, W, H);
+  fill(C3); rect(-MARGIN, 0, CW, H);
 
   // Eye aperture frame, half-open
   ctx.fillStyle = C3;
   ctx.beginPath();
-  ctx.rect(0, 0, W, H);
-  eyePath(W / 2, 100, 50);
+  ctx.rect(-MARGIN, 0, CW, H);
+  eyePath(W / 2, W / 2 + MARGIN, 50);
   ctx.fill('evenodd');
 
   text('Eat. Poop. Love.', W / 2, 46, C0, 'center', 8);
@@ -525,7 +528,7 @@ function renderTitle() {
 
 // ─── GAME OVER ─────────────────────────────────────────────────
 function renderGameOver() {
-  fill(C3); rect(0, 0, W, H);
+  fill(C3); rect(-MARGIN, 0, CW, H);
 
   text('shh...', W / 2, H / 2 - 8, C0, 'center', 8);
 
@@ -536,13 +539,13 @@ function renderGameOver() {
 
 // ─── WIN ───────────────────────────────────────────────────────
 function renderWin() {
-  fill(C3); rect(0, 0, W, H);
+  fill(C3); rect(-MARGIN, 0, CW, H);
 
   // Thin sleeping slit
   ctx.fillStyle = C3;
   ctx.beginPath();
-  ctx.rect(0, 0, W, H);
-  eyePath(W / 2, 110, 7);
+  ctx.rect(-MARGIN, 0, CW, H);
+  eyePath(W / 2, W / 2 + MARGIN, 7);
   ctx.fill('evenodd');
 
   text('1 whole minute.', W / 2, 46, C0, 'center', 8);
