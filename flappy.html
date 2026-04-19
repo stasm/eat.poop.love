@@ -148,9 +148,10 @@ function loop(ts) {
     const bounds = bandBounds();
     const bi     = activeBand(bounds);
 
+    const difficulty = 1 + time / 120; // doubles over 2 minutes
     for (let i = 0; i < 3; i++) {
       const k = BANDS[i].key;
-      needs[k] = Math.max(0, needs[k] - BANDS[i].drain * dt);
+      needs[k] = Math.max(0, needs[k] - BANDS[i].drain * difficulty * dt);
       if (i === bi) {
         let fillRate;
         if (k === 'hug') {
