@@ -7,7 +7,7 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
-    background: #0f380f;
+    background: #000;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -224,10 +224,10 @@ function stopMusic() {
 }
 
 // ─── PALETTE ───────────────────────────────────────────────────
-const COLOR_BRIGHTEST = '#9bbc0f'; // lightest
-const COLOR_BRIGHT = '#8bac0f'; // light
-const COLOR_DARK = '#306230'; // dark
-const COLOR_DARKEST = '#0f380f'; // darkest
+const COLOR_BRIGHTEST = '#f5e6c8'; // warm cream
+const COLOR_BRIGHT    = '#c9a87c'; // warm tan
+const COLOR_DARK      = '#7a5230'; // warm brown
+const COLOR_DARKEST   = '#1a0d05'; // very dark brown
 
 // ─── CANVAS SETUP ──────────────────────────────────────────────
 const SCALE = 8;
@@ -238,8 +238,17 @@ const canvas = document.getElementById('c');
 canvas.width  = CANVAS_WIDTH * SCALE;
 canvas.height = H * SCALE;
 const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
 ctx.scale(SCALE, SCALE);
 ctx.translate(MARGIN, 0); // center game content in wider canvas
+
+// ─── SPRITES ───────────────────────────────────────────────────
+const sprites = {};
+for (const name of ['Bottle', 'Diaper', 'Face happy', 'Face idle', 'Face thinking', 'Hug']) {
+  const img = new Image();
+  img.onload = () => { sprites[name] = img; };
+  img.src = name + '.png';
+}
 
 // ─── GAME STATE ────────────────────────────────────────────────
 let state = 'TITLE'; // TITLE | PLAYING | GAMEOVER | WIN
@@ -581,55 +590,25 @@ function render() {
   renderHUD();
 }
 
-// ── Parent (right side, facing left) ──
+// ── Parent (right side) ──
 function renderParent() {
   if (parent.state === 'IDLE') return;
   ctx.save();
   ctx.translate(parent.xOff, 0);
-  // ── Head ──
-  const hx = 108, hy = 55;
-  // Head blob (symmetric)
-  dot(COLOR_DARKEST, hx+1, hy,   9, 1);
-  dot(COLOR_DARKEST, hx,   hy+1,11, 8);
-  dot(COLOR_DARKEST, hx+1, hy+9, 9, 1);
 
-  // Eyes mirrored to face left (mirror formula: new_dx = 11 - old_dx - w)
-  if (parent.state === 'THINKING') {
-    dot(COLOR_BRIGHTEST, hx+6, hy+3, 3, 2); // squint (near side)
-    dot(COLOR_BRIGHT, hx+6, hy+4, 3, 1);
-    dot(COLOR_BRIGHTEST, hx+1, hy+2, 3, 3); // raised brow (far side)
-    dot(COLOR_BRIGHT, hx+1, hy+2, 3, 1);
-  } else if (parent.state === 'SHOWING' && parent.bubbleRelaxed) {
-    // Happy squint
-    dot(COLOR_BRIGHTEST, hx+6, hy+3, 3, 2);
-    dot(COLOR_BRIGHTEST, hx+1, hy+3, 3, 2);
-    dot(COLOR_DARK, hx+7, hy+4, 1, 1); // pupils
-    dot(COLOR_DARK, hx+2, hy+4, 1, 1);
-    // Smile
-    dot(COLOR_BRIGHT, hx+3, hy+7, 1, 1);
-    dot(COLOR_BRIGHT, hx+4, hy+8, 3, 1);
-    dot(COLOR_BRIGHT, hx+7, hy+7, 1, 1);
-  } else if (parent.state === 'SHOWING') {
-    dot(COLOR_BRIGHTEST, hx+6, hy+2, 3, 3);
-    dot(COLOR_BRIGHTEST, hx+1, hy+2, 3, 3);
-    dot(COLOR_DARKEST, hx+7, hy+3, 1, 1); // pupils
-    dot(COLOR_DARKEST, hx+2, hy+3, 1, 1);
-  } else {
-    dot(COLOR_BRIGHTEST, hx+6, hy+3, 3, 2);
-    dot(COLOR_BRIGHTEST, hx+1, hy+3, 3, 2);
-  }
+  // Face sprite
+  let faceKey = 'Face idle';
+  if (parent.state === 'THINKING') faceKey = 'Face thinking';
+  else if (parent.bubbleRelaxed)   faceKey = 'Face happy';
+  const fx = 86, fy = 18, fw = 58, fh = 64;
+  if (sprites[faceKey]) ctx.drawImage(sprites[faceKey], fx, fy, fw, fh);
 
-  // ── Body ──
-  dot(COLOR_DARK, hx-6, hy+10, 15, 2); // shoulders
-  dot(COLOR_DARK, hx-2, hy+12,  8, 9); // torso
-
-  // Thinking dots — toward center (left of parent)
+  // Thinking dots to the left of the face
   if (parent.state === 'THINKING') {
     const d = Math.floor(((parent.thinkDur - parent.thinkTimer) / parent.thinkDur) * 4);
-    text('...'.slice(0, Math.max(0, d)), hx - 12, hy + 8, COLOR_DARK);
+    text('...'.slice(0, Math.max(0, d)), fx - 10, fy + 36, COLOR_DARK);
   }
 
-  // ── Tool ──
   if (parent.tool) renderTool(parent.tool);
 
   ctx.restore();
@@ -653,54 +632,21 @@ function renderHUDBubble() {
 }
 
 function renderTool(tool) {
-  const tx = 68, ty = 65;
+  const spec = {
+    bottle: { key: 'Bottle', w: 24, h: 42, label: 'BOTTLE' },
+    diaper: { key: 'Diaper', w: 40, h: 30, label: 'DIAPER' },
+    hug:    { key: 'Hug',    w: 40, h: 40, label: 'HUG'    },
+  }[tool];
+  const { key, w, h, label } = spec;
+  const cx = W / 2, cy = H / 2;
+  const rock = Math.sin(time * 5) * 0.1;
 
-  if (tool === 'bottle') {
-    // Nipple
-    dot(COLOR_DARK, tx+3, ty,   4, 2);
-    dot(COLOR_DARK, tx+2, ty+2, 6, 1);
-    // Body
-    dot(COLOR_DARK, tx,   ty+3, 10, 18);
-    // Liquid inside
-    dot(COLOR_BRIGHT, tx+1, ty+4, 8, 12);
-    dot(COLOR_BRIGHTEST, tx+2, ty+5, 6, 10);
-    // Cap lines
-    dot(COLOR_DARK, tx+1, ty+10, 8, 1);
-    dot(COLOR_DARK, tx+1, ty+14, 8, 1);
-    text('BOTTLE', tx-4, ty+27, COLOR_DARKEST);
-
-  } else if (tool === 'diaper') {
-    // Main pad
-    dot(COLOR_DARK, tx,   ty+4,  14, 12);
-    // Tabs
-    dot(COLOR_DARK, tx+1, ty,     4,  5);
-    dot(COLOR_DARK, tx+9, ty,     4,  5);
-    // Inside (clean white)
-    dot(COLOR_BRIGHTEST, tx+1, ty+5,  12,  9);
-    // Tab snaps
-    dot(COLOR_DARKEST, tx+2, ty+1,  2, 2);
-    dot(COLOR_DARKEST, tx+10,ty+1,  2, 2);
-    text('DIAPER', tx-4, ty+24, COLOR_DARKEST);
-
-  } else if (tool === 'hug') {
-    // Swaddled bundle, rocking
-    const rock = Math.sin(time * 5) * 2;
-    ctx.save();
-    ctx.translate(tx + 6, ty + 10);
-    ctx.rotate(rock * 0.08);
-    ctx.translate(-(tx + 6), -(ty + 10));
-    // Blanket
-    dot(COLOR_DARK, tx+1, ty+3, 12, 14);
-    dot(COLOR_DARK, tx,   ty+5,  1,  6);
-    dot(COLOR_DARK, tx+13,ty+5,  1,  6);
-    // Face peeking out
-    dot(COLOR_BRIGHT, tx+3, ty,   8,  6);
-    dot(COLOR_DARK, tx+4, ty+1, 6,  4);
-    dot(COLOR_BRIGHTEST, tx+5, ty+2, 2,  2); // eyes
-    dot(COLOR_BRIGHTEST, tx+8, ty+2, 2,  2);
-    ctx.restore();
-    text('HUG', tx, ty+25, COLOR_DARKEST);
-  }
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rock);
+  if (sprites[key]) ctx.drawImage(sprites[key], -w / 2, -h / 2, w, h);
+  ctx.restore();
+  text(label, cx, cy + h / 2 + 8, COLOR_DARKEST, 'center', 5);
 }
 
 // ── HUD ──
@@ -774,27 +720,48 @@ function renderEyelids() {
   const breathe = sleeping ? 0 : 0.025 * Math.sin(lastTs * 0.00083) + 0.015 * Math.sin(lastTs * 0.00141);
   const eyeH = Math.round((open + breathe) * 140 + (sleeping ? 0 : 4));
 
-  ctx.fillStyle = COLOR_DARKEST;
+  // Black eyelid
+  ctx.fillStyle = '#000';
   ctx.beginPath();
   ctx.rect(-MARGIN, 0, CANVAS_WIDTH, H);
   if (eyeH > 0) eyePath(W / 2, W / 2 + MARGIN, eyeH);
   ctx.fill('evenodd');
 
-  if (eyeH > 1) {
-    ctx.strokeStyle = COLOR_DARK;
-    ctx.lineWidth = 1.5;
+  // Soft gradient inside the eye opening — dark at the curved edges, transparent toward center.
+  // eyeH is the bezier control offset; actual arc peak is at cy ± eyeH*0.5.
+  if (eyeH > 3) {
+    ctx.save();
     ctx.beginPath();
     eyePath(W / 2, W / 2 + MARGIN, eyeH);
-    ctx.stroke();
+    ctx.clip();
+
+    const cy = H / 2;
+    const arcTop = cy - eyeH * 0.5;
+    const arcBot = cy + eyeH * 0.5;
+    const fadeH  = Math.max(8, eyeH * 0.18);
+
+    const tg = ctx.createLinearGradient(0, arcTop, 0, arcTop + fadeH);
+    tg.addColorStop(0, 'rgba(0,0,0,0.85)');
+    tg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = tg;
+    ctx.fillRect(-MARGIN, arcTop, CANVAS_WIDTH, fadeH);
+
+    const bg = ctx.createLinearGradient(0, arcBot - fadeH, 0, arcBot);
+    bg.addColorStop(0, 'rgba(0,0,0,0)');
+    bg.addColorStop(1, 'rgba(0,0,0,0.85)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(-MARGIN, arcBot - fadeH, CANVAS_WIDTH, fadeH);
+
+    ctx.restore();
   }
 }
 
 // ─── TITLE SCREEN ──────────────────────────────────────────────
 function renderTitle() {
-  fill(COLOR_DARKEST); rect(-MARGIN, 0, CANVAS_WIDTH, H);
+  fill('#000'); rect(-MARGIN, 0, CANVAS_WIDTH, H);
 
   // Eye aperture frame, half-open
-  ctx.fillStyle = COLOR_DARKEST;
+  ctx.fillStyle = '#000';
   ctx.beginPath();
   ctx.rect(-MARGIN, 0, CANVAS_WIDTH, H);
   eyePath(W / 2, W / 2 + MARGIN, 50);
@@ -813,7 +780,7 @@ function renderTitle() {
 
 // ─── GAME OVER ─────────────────────────────────────────────────
 function renderGameOver() {
-  fill(COLOR_DARKEST); rect(-MARGIN, 0, CANVAS_WIDTH, H);
+  fill('#000'); rect(-MARGIN, 0, CANVAS_WIDTH, H);
 
   text('oops.', W / 2, 46, COLOR_BRIGHTEST, 'center', 8);
   text('they\'ll do better next time', W / 2, 66, COLOR_BRIGHT, 'center');
@@ -827,10 +794,10 @@ function renderGameOver() {
 
 // ─── WIN ───────────────────────────────────────────────────────
 function renderWin() {
-  fill(COLOR_DARKEST); rect(-MARGIN, 0, CANVAS_WIDTH, H);
+  fill('#000'); rect(-MARGIN, 0, CANVAS_WIDTH, H);
 
   // Thin sleeping slit
-  ctx.fillStyle = COLOR_DARKEST;
+  ctx.fillStyle = '#000';
   ctx.beginPath();
   ctx.rect(-MARGIN, 0, CANVAS_WIDTH, H);
   eyePath(W / 2, W / 2 + MARGIN, 7);
