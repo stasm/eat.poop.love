@@ -70,11 +70,11 @@ let babyCriedRecently = false; // so silence doesn't accept before baby cried
 const TOOLS      = ['bottle', 'diaper', 'hug'];
 const TOOL_NEEDS = { bottle: 'hunger', diaper: 'clean', hug: 'sleep' };
 
-const BUBBLE_THINKING = ['hmm...', 'wait...', 'is it...?', 'oh no...', 'again??', 'ok ok ok'];
-const BUBBLE_BOTTLE   = ['hungry?', 'here!', 'drink up', 'eat up!'];
-const BUBBLE_DIAPER   = ['yucky?', 'here!', 'clean up!', 'all done?'];
-const BUBBLE_HUG      = ['shh...', 'come here', 'sleepy?', 'there...'];
-const BUBBLE_HAPPY    = ['yes!', 'phew!', 'got it!', 'ahhh...'];
+const BUBBLE_THINKING = ['hmm, what is it?', 'wait, let me think...', 'is it the bottle?', 'oh no, not again...', 'again? really??', 'ok ok, i got this'];
+const BUBBLE_BOTTLE   = ['are you hungry?', 'here, try the bottle!', 'drink up, little one', 'eat something, please!'];
+const BUBBLE_DIAPER   = ['is it your diaper?', 'let me check...', 'time for a clean up!', 'fresh diaper coming!'];
+const BUBBLE_HUG      = ["shh, it's ok...", 'come here, sweetheart', 'are you sleepy?', 'there, there...'];
+const BUBBLE_HAPPY    = ["yes! that's the one!", 'phew, that worked!', 'i got it this time!', 'ahhh, finally...'];
 
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
@@ -173,6 +173,7 @@ function updateParent(dt) {
         while (next === parent.tool && tries++ < 5) next = pickTool();
         parent.state       = 'LEAVING';
         parent.pendingTool = next;
+        parent.bubbleText  = null;
       }
     }
 
@@ -188,12 +189,15 @@ function updateParent(dt) {
     parent.sweatAnim = Math.max(0, parent.sweatAnim - dt);
     parent.xOff += 320 * dt;
     if (parent.xOff >= 175) {
-      parent.tool        = parent.pendingTool;
-      parent.pendingTool = null;
-      parent.xOff        = 175;
-      parent.state       = 'ENTERING';
-      parent.showTimer   = parent.baseCycleTime;
-      parent.silentTimer = 0;
+      parent.tool          = parent.pendingTool;
+      parent.pendingTool   = null;
+      parent.xOff          = 175;
+      parent.state         = 'ENTERING';
+      parent.showTimer     = parent.baseCycleTime;
+      parent.silentTimer   = 0;
+      const pool = { bottle: BUBBLE_BOTTLE, diaper: BUBBLE_DIAPER, hug: BUBBLE_HUG };
+      parent.bubbleText    = pick(pool[parent.tool]);
+      parent.bubbleRelaxed = false;
     }
 
   } else if (parent.state === 'ENTERING') {
