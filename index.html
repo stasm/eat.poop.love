@@ -100,7 +100,10 @@ function resetParent() {
 
 function pickTool() {
   const w = { ...parent.weights };
-  if (parent.memory) w[parent.memory] *= 2.5;
+  if (parent.memory) {
+    // one-time nudge toward what just worked
+    w[parent.memory] *= 2.5;
+  }
   const total = TOOLS.reduce((s, t) => s + w[t], 0);
   let r = Math.random() * total;
   for (const t of TOOLS) { r -= w[t]; if (r <= 0) return t; }
@@ -149,6 +152,7 @@ function updateParent(dt) {
     if (playerIsSilent()) {
       // Silence: baby is content, learn this tool worked, but put it away after a while
       parent.memory = parent.tool;
+      // lasting bias toward tools that keep baby quiet
       parent.weights[parent.tool] = Math.min(4, parent.weights[parent.tool] + 0.3 * dt);
       parent.silentTimer += dt;
       if (!parent.bubbleRelaxed && parent.silentTimer >= 1.2 && cry <= 0) {
