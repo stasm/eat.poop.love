@@ -127,12 +127,15 @@ function parentShow(tool) {
 
 function updateParent(dt) {
   const cycleSpeed = 1 + (cry / 100) * 1.8; // panic cycles faster at high cry
+  const decayRate = 0.05 + (cry / 100) * 0.95;
+  for (const t of TOOLS) parent.weights[t] = Math.max(1, parent.weights[t] - decayRate * dt);
+  const moveSpeed = 320 + (cry / 100) * 280;
 
   if (parent.state === 'IDLE') {
     if (cry > 12) parentThink();
 
   } else if (parent.state === 'THINKING') {
-    parent.xOff = Math.max(0, parent.xOff - 320 * dt);
+    parent.xOff = Math.max(0, parent.xOff - moveSpeed * dt);
     parent.thinkTimer -= dt;
     if (parent.thinkTimer <= 0) parentShow(pickTool());
 
@@ -172,7 +175,7 @@ function updateParent(dt) {
     }
 
   } else if (parent.state === 'DEPARTING') {
-    parent.xOff += 320 * dt;
+    parent.xOff += moveSpeed * dt;
     if (parent.xOff >= 175) {
       parent.xOff  = 0;
       parent.tool  = null;
@@ -180,7 +183,7 @@ function updateParent(dt) {
     }
 
   } else if (parent.state === 'LEAVING') {
-    parent.xOff += 320 * dt;
+    parent.xOff += moveSpeed * dt;
     if (parent.xOff >= 175) {
       parent.tool          = parent.pendingTool;
       parent.pendingTool   = null;
@@ -194,7 +197,7 @@ function updateParent(dt) {
     }
 
   } else if (parent.state === 'ENTERING') {
-    parent.xOff -= 320 * dt;
+    parent.xOff -= moveSpeed * dt;
     if (parent.xOff <= 0) {
       parent.xOff  = 0;
       parent.state = 'SHOWING';
